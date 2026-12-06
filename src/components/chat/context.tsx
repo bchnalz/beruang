@@ -1,0 +1,45 @@
+"use client";
+
+import { createContext, useContext } from "react";
+import type { MessageDTO, RoomSummary, UserLite } from "@/lib/types";
+import type { UploadItem } from "./use-uploads";
+
+export interface Flight {
+  id: string;
+  name: string;
+  from: DOMRect;
+  toRoomId: string;
+}
+
+export interface ChatCtx {
+  me: UserLite;
+  appName: string;
+  rooms: RoomSummary[];
+  activeRoomId: string | null;
+  activeRoom: RoomSummary | null;
+  messages: Record<string, MessageDTO[]>;
+  hasMore: Record<string, boolean>;
+  uploads: UploadItem[];
+  filePanelOpen: boolean;
+  pulseRoomId: string | null;
+  selectRoom: (id: string) => void;
+  sendText: (roomId: string, body: string) => Promise<void>;
+  sendFiles: (roomId: string, files: File[], caption?: string) => void;
+  dismissUpload: (key: string) => void;
+  loadOlder: (roomId: string) => Promise<void>;
+  openForward: (file: MessageDTO["file"] & {}, fromRoomId: string, origin: DOMRect | null) => void;
+  toggleFilePanel: () => void;
+  openNewRoom: () => void;
+  openPalette: () => void;
+  openDirect: () => void;
+  reloadRooms: () => Promise<void>;
+  launchFlights: (f: Omit<Flight, "id">[]) => void;
+}
+
+export const Chat = createContext<ChatCtx | null>(null);
+
+export function useChat() {
+  const c = useContext(Chat);
+  if (!c) throw new Error("useChat outside ChatApp");
+  return c;
+}

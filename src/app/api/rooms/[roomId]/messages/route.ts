@@ -1,0 +1,76 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { head } from "@vercel/blob";
+import { badRequest, readJson, route } from "@/server/http";
+import { requireUser } from "@/server/session";
+import { requireMember } from "@/server/access";
+import { getMessages } from "@/server/queries";
+import { postFileMessage, postTextMessage } from "@/server/mutations";
+import { roomUploadPrefix } from "@/lib/uploads";
+
+type Ctx = RouteContext<"/api/rooms/[roomId]/messages">;
+
+const parseDate = (v: string | null) => {
+  if (!v) return undefined;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+};
+
+export const GET = route(async (req: NextRequest, ctx: Ctx) => {
+  const me = await requireUser();
+  const { roomId } = await ctx.params;
+  await requireMember(roomId, me.id);
+  const sp = req.nextUrl.searchParams;
+  const messages = await getMessages(roomId, {
+    before: parseDate(sp.get("before")),
+    after: parseDate(sp.get("after")),
+  });
+  return NextResponse.json({ messages });
+});
+
+const PostMessage = z.union([
+  z.object({
+    kind: z.literal("text"),
+    body: z.string().trim().min(1, "Pesan kosong.").max(8000, "Pesan terlalu panjang."),
+  }),
+  z.object({
+    kind: z.literal("file"),
+    caption: z.string().trim().max(2000).default(""),
+    name: z.string().trim().min(1).max(255),
+    pathname: z.string().min(1),
+  }),
+]);
+
+export const POST = route(async (req: NextRequest, ctx: Ctx) => {
+  const me = await requireUser();
+  const { roomId } = await ctx.params;
+  await requireMember(roomId, me.id);
+  const input = await readJson(req, PostMessage);
+
+  if (input.kind === "text") {
+    const message = await postTextMessage(roomId, me.id, input.body);
+    return NextResponse.json({ message }, { status: 201 });
+  }
+
+  // The upload token only allowed this user's prefix in this room, and we read
+  // size/type from Blob itself rather than trusting the client.
+  if (!input.pathname.startsWith(roomUploadPrefix(roomId, me.id))) {
+    throw badRequest("Lokasi file tidak valid.");
+  }
+  const blob = await head(input.pathname).catch(() => null);
+  if (!blob) throw badRequest("File belum selesai diunggah.");
+
+  const message = await postFileMessage({
+    roomId,
+    senderId: me.id,
+    caption: input.caption,
+    name: input.name,
+    blob: {
+      url: blob.url,
+      pathname: blob.pathname,
+      contentType: blob.contentType,
+      size: blob.size,
+    },
+  });
+  return NextResponse.json({ message }, { status: 201 });
+});
