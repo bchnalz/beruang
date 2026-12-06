@@ -5,7 +5,8 @@ import { badRequest, readJson, route } from "@/server/http";
 import { requireUser } from "@/server/session";
 import { requireMember } from "@/server/access";
 import { getMessages } from "@/server/queries";
-import { postFileMessage, postTextMessage } from "@/server/mutations";
+import { postFileMessage, postStickerMessage, postTextMessage } from "@/server/mutations";
+import { getSticker } from "@/config/stickers";
 import { roomUploadPrefix } from "@/lib/uploads";
 
 type Ctx = RouteContext<"/api/rooms/[roomId]/messages">;
@@ -34,6 +35,10 @@ const PostMessage = z.union([
     body: z.string().trim().min(1, "Pesan kosong.").max(8000, "Pesan terlalu panjang."),
   }),
   z.object({
+    kind: z.literal("sticker"),
+    stickerId: z.string().min(1).max(200),
+  }),
+  z.object({
     kind: z.literal("file"),
     caption: z.string().trim().max(2000).default(""),
     name: z.string().trim().min(1).max(255),
@@ -49,6 +54,12 @@ export const POST = route(async (req: NextRequest, ctx: Ctx) => {
 
   if (input.kind === "text") {
     const message = await postTextMessage(roomId, me.id, input.body);
+    return NextResponse.json({ message }, { status: 201 });
+  }
+
+  if (input.kind === "sticker") {
+    if (!getSticker(input.stickerId)) throw badRequest("Stiker tidak dikenal.");
+    const message = await postStickerMessage(roomId, me.id, input.stickerId);
     return NextResponse.json({ message }, { status: 201 });
   }
 

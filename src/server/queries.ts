@@ -165,7 +165,7 @@ export async function searchMessages(
       and(eq(roomMembers.roomId, messages.roomId), eq(roomMembers.userId, userId)),
     )
     .where(
-      sql`(to_tsvector('simple', ${messages.body}) @@ websearch_to_tsquery('simple', ${term})
+      sql`${messages.kind} <> 'sticker' and (to_tsvector('simple', ${messages.body}) @@ websearch_to_tsquery('simple', ${term})
            or ${files.name} ilike ${like})`,
     )
     .orderBy(desc(messages.createdAt))

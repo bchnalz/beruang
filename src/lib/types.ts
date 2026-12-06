@@ -35,7 +35,8 @@ export interface FileDTO {
 export interface MessageDTO {
   id: string;
   roomId: string;
-  kind: "text" | "file" | "system";
+  /** For "sticker", body holds the sticker id ("<pack>/<name>"). */
+  kind: "text" | "file" | "system" | "sticker";
   body: string;
   createdAt: string;
   editedAt: string | null;

@@ -45,6 +45,7 @@ biasa, jadi Postgres lokal bisa dipakai tanpa Neon. Upload file butuh
 - Panel file per ruangan dengan filter jenis dan urutan.
 - Pencarian pesan dan nama file lintas ruangan (Ctrl+K), termasuk bergabung ke ruangan publik.
 - Akses file dicek per ruangan: file hanya bisa diunduh anggota ruangan tempat file itu dikirim atau diteruskan.
+- Stiker: tombol senyum di kolom pesan, paket stiker dari `public/stickers/` (lihat README di folder itu).
 - Layar pembuka 1,5 detik di setiap awal buka.
 
 ## Struktur

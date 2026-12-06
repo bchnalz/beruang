@@ -226,6 +226,17 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
     [receive],
   );
 
+  const sendSticker = useCallback(
+    async (roomId: string, stickerId: string) => {
+      const { message } = await api<{ message: MessageDTO }>(`/api/rooms/${roomId}/messages`, {
+        method: "POST",
+        json: { kind: "sticker", stickerId },
+      });
+      receive(message);
+    },
+    [receive],
+  );
+
   const launchFlights = useCallback((list: Omit<Flight, "id">[]) => {
     setFlights((f) => [...f, ...list.map((x) => ({ ...x, id: crypto.randomUUID() }))]);
   }, []);
@@ -275,6 +286,7 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
       pulseRoomId,
       selectRoom,
       sendText,
+      sendSticker,
       sendFiles: uploads.start,
       dismissUpload: uploads.dismiss,
       loadOlder,
@@ -286,7 +298,7 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
       reloadRooms: async () => void (await reloadRooms()),
       launchFlights,
     }),
-    [me, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, filePanelOpen, pulseRoomId, sendText, loadOlder, reloadRooms, launchFlights],
+    [me, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, filePanelOpen, pulseRoomId, sendText, sendSticker, loadOlder, reloadRooms, launchFlights],
   );
 
   return (
