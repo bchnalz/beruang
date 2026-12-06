@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Download, Forward } from "lucide-react";
+import { api } from "@/lib/api";
+import { FILE_KIND_LABEL, fileKind, formatBytes, formatShortDate, type FileKind } from "@/lib/format";
+import type { RoomFileDTO } from "@/lib/types";
+import { useChat } from "./context";
+import { downloadUrl, FileGlyph } from "./file-card";
+
+type Sort = "baru" | "nama" | "ukuran";
+
+export function FilePanel() {
+  const { activeRoom, filePanelOpen, messages, openForward } = useChat();
+  const [loaded, setLoaded] = useState<{ roomId: string; files: RoomFileDTO[] } | null>(null);
+  const [kind, setKind] = useState<FileKind | "all">("all");
+  const [sort, setSort] = useState<Sort>("baru");
+  const roomId = activeRoom?.id;
+  const fileCount = roomId ? (messages[roomId] ?? []).filter((m) => m.file).length : 0;
+
+  // Refetch when the room changes or a new file message lands.
+  useEffect(() => {
+    if (!roomId || !filePanelOpen) return;
+    let live = true;
+    api<{ files: RoomFileDTO[] }>(`/api/rooms/${roomId}/files`)
+      .then((r) => live && setLoaded({ roomId, files: r.files }))
+      .catch(() => live && setLoaded({ roomId, files: [] }));
+    return () => {
+      live = false;
+    };
+  }, [roomId, filePanelOpen, fileCount]);
+
+  const files = loaded && loaded.roomId === roomId ? loaded.files : null;
+
+  const kinds = useMemo(() => {
+    const set = new Set((files ?? []).map((f) => fileKind(f.contentType, f.name)));
+    return [...set];
+  }, [files]);
+
+  const shown = useMemo(() => {
+    const list = (files ?? []).filter((f) => kind === "all" || fileKind(f.contentType, f.name) === kind);
+    if (sort === "nama") return [...list].sort((a, b) => a.name.localeCompare(b.name, "id"));
+    if (sort === "ukuran") return [...list].sort((a, b) => b.sizeBytes - a.sizeBytes);
+    return list;
+  }, [files, kind, sort]);
+
+  return (
+    <AnimatePresence initial={false}>
+      {filePanelOpen && activeRoom && (
+        <motion.aside
+          key="files"
+          initial={{ width: 0, opacity: 0 }}
+          animate={{ width: 320, opacity: 1 }}
+          exit={{ width: 0, opacity: 0, transition: { duration: 0.16 } }}
+          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          className="shrink-0 overflow-hidden border-l border-line bg-cream"
+          aria-label="File di ruangan ini"
+        >
+          <div className="flex h-full w-[320px] flex-col">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
+              <h2 className="text-[15px] font-semibold text-ink">File</h2>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as Sort)}
+                aria-label="Urutkan file"
+                className="h-7 rounded-md border border-line bg-paper px-1.5 text-[12px] text-ink-2 focus:border-amethyst focus:outline-none"
+              >
+                <option value="baru">Terbaru</option>
+                <option value="nama">Nama</option>
+                <option value="ukuran">Ukuran</option>
+              </select>
+            </div>
+
+            {kinds.length > 1 && (
+              <div className="flex flex-wrap gap-1.5 px-4 pt-3">
+                {(["all", ...kinds] as const).map((k) => (
+                  <button
+                    key={k}
+                    onClick={() => setKind(k)}
+                    aria-pressed={kind === k}
+                    className="h-7 rounded-full border border-line bg-paper px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-line-strong aria-pressed:border-amethyst aria-pressed:bg-lavender/50 aria-pressed:text-ink"
+                  >
+                    {k === "all" ? "Semua" : FILE_KIND_LABEL[k]}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex-1 overflow-y-auto px-2 py-2">
+              {files === null ? (
+                <div className="space-y-2 px-2 pt-2">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="h-12 animate-pulse rounded-lg bg-wash" />
+                  ))}
+                </div>
+              ) : shown.length === 0 ? (
+                <p className="px-3 pt-4 text-[13px] leading-relaxed text-ink-2">
+                  Belum ada file di ruangan ini. File yang dikirim atau diteruskan ke sini akan terkumpul di panel ini.
+                </p>
+              ) : (
+                <ul>
+                  {shown.map((f) => (
+                    <PanelRow key={f.messageId} file={f} onForward={(rect) => openForward(f, activeRoom.id, rect)} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </motion.aside>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function PanelRow({ file, onForward }: { file: RoomFileDTO; onForward: (r: DOMRect | null) => void }) {
+  const ref = useRef<HTMLLIElement>(null);
+  return (
+    <li ref={ref} className="group flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-paper">
+      <FileGlyph file={file} size={32} />
+      <div className="min-w-0 flex-1">
+        <a
+          href={downloadUrl(file.id, true)}
+          target="_blank"
+          rel="noreferrer"
+          title={file.name}
+          className="block truncate text-[13px] font-medium text-ink underline-offset-[3px] hover:underline"
+        >
+          {file.name}
+        </a>
+        <p className="tabular truncate text-[12px] text-ink-2">
+          {formatBytes(file.sizeBytes)} · {file.sharedBy.name.split(" ")[0]} · {formatShortDate(file.sharedAt)}
+        </p>
+      </div>
+      <div className="flex opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
+        <a
+          href={downloadUrl(file.id)}
+          aria-label={`Unduh ${file.name}`}
+          className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-wash hover:text-ink"
+        >
+          <Download className="size-3.5" />
+        </a>
+        <button
+          onClick={() => onForward(ref.current?.getBoundingClientRect() ?? null)}
+          aria-label={`Teruskan ${file.name}`}
+          className="grid size-7 place-items-center rounded-md text-amethyst-strong hover:bg-lavender/45"
+        >
+          <Forward className="size-3.5" />
+        </button>
+      </div>
+    </li>
+  );
+}

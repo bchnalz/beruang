@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+/*
+ * Palette from the client (lavender, sage, apricot, dust storm, amethyst on
+ * cream). Hex values are read from their reference image, not official codes.
+ * Text tones are deepened from amethyst so body copy clears WCAG AA on cream.
+ */
+:root {
+  --cream: #f7f0ea;
+  --paper: #fcf9f6;
+  --wash: #efe7f1; /* lavender-tinted second neutral for sidebar */
+  --line: #e4d9d0;
+  --line-strong: #d3c5bb;
+
+  --ink: #2d2436;
+  --ink-2: #5d5269;
+  --ink-3: #7d7288;
+
+  --amethyst: #7a6a8a;
+  --amethyst-strong: #5f5070;
+  --lavender: #cfbfe0;
+  --sage: #8aa3a3;
+  --sage-ink: #3f5c5c;
+  --apricot: #fba883;
+  --apricot-ink: #7d3a1c;
+  --dust: #e5c5cf;
+  --danger: #a33b3b;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@theme inline {
+  --color-cream: var(--cream);
+  --color-paper: var(--paper);
+  --color-wash: var(--wash);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-amethyst: var(--amethyst);
+  --color-amethyst-strong: var(--amethyst-strong);
+  --color-lavender: var(--lavender);
+  --color-sage: var(--sage);
+  --color-sage-ink: var(--sage-ink);
+  --color-apricot: var(--apricot);
+  --color-apricot-ink: var(--apricot-ink);
+  --color-dust: var(--dust);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-ui);
+  --ease-out-expo: var(--ease-out);
+}
+
+html {
+  color-scheme: light;
+}
+
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-ui), system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Browser surfaces carry the palette too. */
+::selection {
+  background: color-mix(in srgb, var(--lavender) 70%, transparent);
+  color: var(--ink);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+input,
+textarea {
+  caret-color: var(--amethyst-strong);
+}
+/* In the base layer so a component can opt out with outline-none. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--amethyst);
+    outline-offset: 2px;
+  }
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-3px); }
+  40%, 60% { transform: translateX(3px); }
+}
+.shake {
+  animation: shake 360ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shake {
+    animation: none;
+    outline: 2px solid var(--danger);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Splash: 1.5 s on each fresh load                                    */
+/* ------------------------------------------------------------------ */
+:root {
+  --splash-bg: #d1bce4; /* matches the illustration's own background */
+  --splash-ms: 1500ms;
+}
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--splash-bg);
+  animation: splash-out 260ms var(--ease-out) var(--splash-ms) forwards;
+}
+.splash-inner {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  padding: 32px;
+}
+.splash-bear {
+  width: min(360px, 38vw);
+  height: auto;
+  /* Melt the photo's square edge into the backdrop. */
+  -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
+  animation: splash-ride 420ms ease-in-out infinite alternate;
+}
+.splash-copy {
+  width: 340px;
+}
+.splash-word {
+  font-family: var(--font-display), var(--font-ui), sans-serif;
+  font-size: 72px;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  color: #2a1d24;
+  text-shadow: 3px 3px 0 color-mix(in srgb, var(--dust) 80%, white);
+}
+.splash-tag {
+  margin-top: 10px;
+  font-size: 19px;
+  font-weight: 600;
+  color: #2a1d24;
+}
+.splash-bar {
+  margin-top: 28px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2.5px solid var(--amethyst-strong);
+  background: color-mix(in srgb, var(--paper) 55%, var(--lavender));
+  padding: 2px;
+  overflow: hidden;
+}
+.splash-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c48a9f, var(--amethyst));
+  transform-origin: left center;
+  transform: scaleX(0.04);
+  animation: splash-fill var(--splash-ms) cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
+}
+@keyframes splash-fill {
+  to { transform: scaleX(1); }
+}
+@keyframes splash-ride {
+  from { transform: translateY(0) rotate(0deg); }
+  to { transform: translateY(-3px) rotate(-0.6deg); }
+}
+@keyframes splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-bear { animation: none; }
+  .splash { animation-duration: 1ms; }
+}
