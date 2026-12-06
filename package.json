@@ -12,7 +12,9 @@
     "db:studio": "drizzle-kit studio",
     "typecheck": "next typegen && tsc --noEmit",
     "stickers": "node scripts/build-stickers.mjs",
-    "prebuild": "node scripts/build-stickers.mjs"
+    "prebuild": "node scripts/build-stickers.mjs",
+    "admin:create": "node scripts/create-admin.mjs",
+    "test": "playwright test"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -30,6 +32,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",

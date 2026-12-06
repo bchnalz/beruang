@@ -1,8 +1,8 @@
 import { APP_NAME } from "@/config/app";
 
 /**
- * Opening screen, shown for 1.5 s on every fresh load of the app (not on
- * in-app navigation, because it lives in the root layout). Pure CSS so it is
+ * Opening screen, shown for 1.5 s on the first load in a tab session (a
+ * reload in the same tab skips it; see the inline script in the layout). Pure CSS so it is
  * visible before JavaScript runs and removes itself without any script.
  * Landscape adaptation of the client's portrait splash.
  */

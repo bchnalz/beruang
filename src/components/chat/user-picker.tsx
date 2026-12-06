@@ -34,7 +34,7 @@ export function UserPicker({
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
     return (users ?? []).filter(
-      (u) => !exclude.includes(u.id) && (u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term)),
+      (u) => !exclude.includes(u.id) && (u.name.toLowerCase().includes(term) || (u.username ?? "").includes(term)),
     );
   }, [users, q, exclude]);
 
@@ -43,7 +43,7 @@ export function UserPicker({
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Cari nama atau email"
+        placeholder="Cari nama atau username"
         aria-label="Cari orang"
         onKeyDown={(e) => {
           if (e.key === "Enter" && list[0]) {
@@ -71,7 +71,7 @@ export function UserPicker({
                 <Avatar id={u.id} name={u.name} size={26} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium text-ink">{u.name}</span>
-                  <span className="block truncate text-[12px] text-ink-2">{u.email}</span>
+                  {u.username && <span className="block truncate text-[12px] text-ink-2">@{u.username}</span>}
                 </span>
                 {!single && on && <Check className="size-4 text-amethyst-strong" />}
               </button>

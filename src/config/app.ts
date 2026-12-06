@@ -13,7 +13,10 @@ export const APP_TAGLINE = "Berkas Antar Ruangan: chat ruangan dan berbagi file 
 
 /** Largest file a member may upload, in bytes. Override with MAX_UPLOAD_MB. */
 export const MAX_UPLOAD_BYTES =
-  Number(process.env.MAX_UPLOAD_MB || 2048) * 1024 * 1024;
+  Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB || process.env.MAX_UPLOAD_MB || 500) * 1024 * 1024;
+
+/** Files older than this many days lose their blob (messages stay). 0 = keep forever. */
+export const FILE_RETENTION_DAYS = Number(process.env.FILE_RETENTION_DAYS || 0);
 
 /** Files above this size use multipart upload (Vercel recommends > 100 MB). */
 export const MULTIPART_THRESHOLD_BYTES = 100 * 1024 * 1024;

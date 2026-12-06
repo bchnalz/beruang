@@ -23,8 +23,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${ui.variable} ${display.variable} h-full`}>
+    <html lang="id" className={`${ui.variable} ${display.variable} h-full`} suppressHydrationWarning>
       <body className="h-full">
+        {/* The splash plays once per tab session, not on every reload. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(sessionStorage.getItem('beruang:splash'))document.documentElement.dataset.splashSeen='1';else sessionStorage.setItem('beruang:splash','1')}catch(e){}",
+          }}
+        />
         <Splash />
         {children}
       </body>

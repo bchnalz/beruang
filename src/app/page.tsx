@@ -16,10 +16,12 @@ export default function Home() {
 async function AuthedApp() {
   const user = await getCurrentUser();
   if (!user) redirect("/masuk");
+  if (user.mustChangePassword) redirect("/ganti-password");
   return (
     <ChatApp
       appName={APP_NAME}
-      me={{ id: user.id, name: user.name, email: user.email, image: user.image ?? null }}
+      isAdmin={user.role === "admin"}
+      me={{ id: user.id, name: user.name, username: user.username ?? null, image: user.image ?? null }}
     />
   );
 }

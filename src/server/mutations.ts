@@ -1,12 +1,14 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { del } from "@vercel/blob";
 import { db } from "@/db";
 import { files, messages, roomMembers, rooms, user } from "@/db/schema";
 import type { MessageDTO } from "@/lib/types";
-import { getMessageById } from "./queries";
+import { getMessageById, getMessagesByIds } from "./queries";
 import { publishToRoom, publishToUser } from "./realtime";
-import { badRequest, notFound } from "./http";
+import { badRequest, forbidden, notFound } from "./http";
 import { memberRoomIds } from "./access";
+import { usersExist } from "./accounts";
 
 function slugify(name: string) {
   const base = name
@@ -28,6 +30,7 @@ export async function createRoom(input: {
 }) {
   const roomId = crypto.randomUUID();
   const memberIds = [...new Set((input.memberIds ?? []).filter((id) => id !== input.createdBy))];
+  if (!(await usersExist(memberIds))) throw notFound("Ada pengguna yang tidak ditemukan atau nonaktif.");
   await db.transaction(async (tx) => {
     await tx.insert(rooms).values({
       id: roomId,
@@ -42,42 +45,83 @@ export async function createRoom(input: {
       ...memberIds.map((userId) => ({ roomId, userId, role: "member" as const })),
     ]);
   });
-  await Promise.all(
-    memberIds.map((id) => publishToUser(id, { type: "room.added", roomId })),
-  );
+  await Promise.all(memberIds.map((id) => publishToUser(id, { type: "room.added", roomId })));
   return roomId;
 }
 
 export async function joinRoom(roomId: string, userId: string) {
-  await db
-    .insert(roomMembers)
-    .values({ roomId, userId, role: "member" })
-    .onConflictDoNothing();
+  await db.insert(roomMembers).values({ roomId, userId, role: "member" }).onConflictDoNothing();
   await postSystemMessage(roomId, userId, "bergabung ke ruangan");
 }
 
 export async function addMembers(roomId: string, actorId: string, userIds: string[]) {
   if (userIds.length === 0) return;
-  const existing = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(inArray(user.id, userIds));
-  if (existing.length !== userIds.length) throw notFound("Pengguna tidak ditemukan.");
+  if (!(await usersExist(userIds))) throw notFound("Ada pengguna yang tidak ditemukan atau nonaktif.");
   const inserted = await db
     .insert(roomMembers)
     .values(userIds.map((userId) => ({ roomId, userId, role: "member" as const })))
     .onConflictDoNothing()
     .returning({ userId: roomMembers.userId });
-  for (const { userId } of inserted) {
-    await publishToUser(userId, { type: "room.added", roomId });
-  }
+  await Promise.all(inserted.map(({ userId }) => publishToUser(userId, { type: "room.added", roomId })));
   if (inserted.length) {
+    await postSystemMessage(roomId, actorId, `menambahkan ${inserted.length} anggota`);
+  }
+}
+
+/**
+ * Take a person out of a room: by themselves (leave) or by a room admin.
+ * The last owner cannot leave while other members remain.
+ */
+export async function removeMember(roomId: string, actorId: string, userId: string) {
+  const [room] = await db.select().from(rooms).where(eq(rooms.id, roomId));
+  if (!room) throw notFound("Ruangan tidak ditemukan.");
+  if (room.isDirect) throw badRequest("Pesan langsung tidak bisa ditinggalkan.");
+  const members = await db
+    .select({ userId: roomMembers.userId, role: roomMembers.role })
+    .from(roomMembers)
+    .where(eq(roomMembers.roomId, roomId));
+  const target = members.find((m) => m.userId === userId);
+  if (!target) throw notFound("Orang ini bukan anggota ruangan.");
+  const owners = members.filter((m) => m.role === "owner");
+  if (target.role === "owner" && owners.length === 1 && members.length > 1) {
+    throw badRequest("Jadikan anggota lain pemilik dulu sebelum pemilik terakhir keluar.");
+  }
+  await db.delete(roomMembers).where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
+  await publishToUser(userId, { type: "room.removed", roomId });
+  if (members.length > 1) {
+    const [name] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId));
     await postSystemMessage(
       roomId,
       actorId,
-      `menambahkan ${inserted.length} anggota`,
+      actorId === userId ? "keluar dari ruangan" : `mengeluarkan ${name?.name ?? "anggota"}`,
     );
   }
+}
+
+export async function setMemberRole(roomId: string, userId: string, role: "owner" | "admin" | "member") {
+  const updated = await db
+    .update(roomMembers)
+    .set({ role })
+    .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)))
+    .returning({ userId: roomMembers.userId });
+  if (!updated.length) throw notFound("Orang ini bukan anggota ruangan.");
+}
+
+/** Delete a room with all its messages. Files only shared there are cleaned up. */
+export async function deleteRoom(roomId: string) {
+  const members = await db
+    .select({ userId: roomMembers.userId })
+    .from(roomMembers)
+    .where(eq(roomMembers.roomId, roomId));
+  const fileIds = (
+    await db
+      .selectDistinct({ id: messages.fileId })
+      .from(messages)
+      .where(and(eq(messages.roomId, roomId), sql`${messages.fileId} is not null`))
+  ).map((r) => r.id!);
+  await db.delete(rooms).where(eq(rooms.id, roomId));
+  await Promise.all(members.map((m) => publishToUser(m.userId, { type: "room.removed", roomId })));
+  await deleteUnreferencedFiles(fileIds);
 }
 
 /** One DM room per pair of people. */
@@ -91,8 +135,7 @@ export async function getOrCreateDirectRoom(me: string, other: string) {
     .limit(1);
   if (found) return found.id;
 
-  const [peer] = await db.select({ id: user.id }).from(user).where(eq(user.id, other));
-  if (!peer) throw notFound("Pengguna tidak ditemukan.");
+  if (!(await usersExist([other]))) throw notFound("Pengguna tidak ditemukan atau nonaktif.");
 
   const roomId = crypto.randomUUID();
   await db.transaction(async (tx) => {
@@ -114,21 +157,34 @@ export async function getOrCreateDirectRoom(me: string, other: string) {
   return roomId;
 }
 
-async function insertMessage(values: typeof messages.$inferInsert): Promise<MessageDTO> {
-  const [row] = await db.insert(messages).values(values).returning({ id: messages.id, createdAt: messages.createdAt });
-  await db
-    .update(rooms)
-    .set({ lastMessageAt: row.createdAt })
-    .where(eq(rooms.id, values.roomId));
-  // The sender has read their own message.
-  await db
-    .update(roomMembers)
-    .set({ lastReadAt: row.createdAt })
-    .where(and(eq(roomMembers.roomId, values.roomId), eq(roomMembers.userId, values.senderId)));
-  const dto = (await getMessageById(row.id))!;
-  await publishToRoom(values.roomId, { type: "message.created", message: dto });
-  return dto;
+/**
+ * Insert messages (one per room) in one transaction, bump each room and the
+ * sender's read marker, then broadcast after commit.
+ */
+async function insertMessages(values: (typeof messages.$inferInsert)[]): Promise<MessageDTO[]> {
+  if (!values.length) return [];
+  const senderId = values[0].senderId;
+  const roomIds = values.map((v) => v.roomId);
+  const inserted = await db.transaction(async (tx) => {
+    const rows = await tx
+      .insert(messages)
+      .values(values)
+      .returning({ id: messages.id, createdAt: messages.createdAt });
+    const at = rows[0].createdAt;
+    await tx.update(rooms).set({ lastMessageAt: at }).where(inArray(rooms.id, roomIds));
+    // The sender has read their own message.
+    await tx
+      .update(roomMembers)
+      .set({ lastReadAt: at })
+      .where(and(inArray(roomMembers.roomId, roomIds), eq(roomMembers.userId, senderId)));
+    return rows;
+  });
+  const dtos = await getMessagesByIds(inserted.map((r) => r.id));
+  await Promise.all(dtos.map((m) => publishToRoom(m.roomId, { type: "message.created", message: m })));
+  return dtos;
 }
+
+const insertMessage = async (values: typeof messages.$inferInsert) => (await insertMessages([values]))[0];
 
 export function postTextMessage(roomId: string, senderId: string, body: string) {
   return insertMessage({ roomId, senderId, kind: "text", body });
@@ -173,7 +229,8 @@ export async function postFileMessage(input: {
 
 /**
  * Forward a file to other rooms without re-uploading: each target room gets a
- * new message pointing at the same file row.
+ * new message pointing at the same file row. The file must really be in the
+ * source room, and the sender must be a member of every target.
  */
 export async function forwardFile(input: {
   fileId: string;
@@ -184,27 +241,107 @@ export async function forwardFile(input: {
 }) {
   const targets = [...new Set(input.targetRoomIds)].filter((id) => id !== input.fromRoomId);
   if (targets.length === 0) throw badRequest("Pilih minimal satu ruangan tujuan.");
+
+  const [source] = await db
+    .select({ fileId: messages.fileId, deletedAt: files.deletedAt })
+    .from(messages)
+    .innerJoin(files, eq(files.id, messages.fileId))
+    .innerJoin(
+      roomMembers,
+      and(eq(roomMembers.roomId, messages.roomId), eq(roomMembers.userId, input.senderId)),
+    )
+    .where(and(eq(messages.roomId, input.fromRoomId), eq(messages.fileId, input.fileId)))
+    .limit(1);
+  if (!source) throw notFound("File tidak ditemukan di ruangan ini.");
+  if (source.deletedAt) throw badRequest("File ini sudah dihapus.");
+
   const allowed = await memberRoomIds(input.senderId, targets);
-  const denied = targets.filter((id) => !allowed.has(id));
-  if (denied.length) throw badRequest("Anda bukan anggota salah satu ruangan tujuan.");
+  if (targets.some((id) => !allowed.has(id))) throw forbidden("Anda bukan anggota salah satu ruangan tujuan.");
 
-  const [file] = await db.select({ id: files.id }).from(files).where(eq(files.id, input.fileId));
-  if (!file) throw notFound("File tidak ditemukan.");
+  return insertMessages(
+    targets.map((roomId) => ({
+      roomId,
+      senderId: input.senderId,
+      kind: "file" as const,
+      body: input.note,
+      fileId: input.fileId,
+      forwardedFromRoomId: input.fromRoomId,
+    })),
+  );
+}
 
-  const results: MessageDTO[] = [];
-  for (const roomId of targets) {
-    results.push(
-      await insertMessage({
-        roomId,
-        senderId: input.senderId,
-        kind: "file",
-        body: input.note,
-        fileId: input.fileId,
-        forwardedFromRoomId: input.fromRoomId,
-      }),
-    );
+/** Edit window for text messages. */
+export const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export async function editMessage(messageId: string, actorId: string, body: string) {
+  const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
+  if (!m) throw notFound("Pesan tidak ditemukan.");
+  if (m.senderId !== actorId) throw forbidden("Hanya pengirim yang bisa mengedit pesan.");
+  if (m.kind !== "text" && m.kind !== "file") throw badRequest("Pesan ini tidak bisa diedit.");
+  if (m.kind === "text" && !body.trim()) throw badRequest("Pesan tidak boleh kosong.");
+  if (Date.now() - m.createdAt.getTime() > EDIT_WINDOW_MS) throw badRequest("Pesan lebih dari 24 jam tidak bisa diedit.");
+  await db.update(messages).set({ body, editedAt: new Date() }).where(eq(messages.id, messageId));
+  const dto = (await getMessageById(messageId))!;
+  await publishToRoom(m.roomId, { type: "message.updated", message: dto });
+  return dto;
+}
+
+/**
+ * Delete a message. The sender, a room owner/admin, or a global admin may.
+ * When no message points at its file any more, the blob is deleted too.
+ */
+export async function deleteMessage(messageId: string, actor: { id: string; isAdmin: boolean }) {
+  const [m] = await db.select().from(messages).where(eq(messages.id, messageId));
+  if (!m) throw notFound("Pesan tidak ditemukan.");
+  if (m.senderId !== actor.id && !actor.isAdmin) {
+    const [membership] = await db
+      .select({ role: roomMembers.role })
+      .from(roomMembers)
+      .where(and(eq(roomMembers.roomId, m.roomId), eq(roomMembers.userId, actor.id)));
+    if (!membership || membership.role === "member") {
+      throw forbidden("Hanya pengirim atau admin ruangan yang bisa menghapus pesan ini.");
+    }
   }
-  return results;
+  await db.delete(messages).where(eq(messages.id, messageId));
+  await publishToRoom(m.roomId, { type: "message.deleted", roomId: m.roomId, messageId });
+  if (m.fileId) await deleteUnreferencedFiles([m.fileId]);
+  return m;
+}
+
+/** Remove blobs (and file rows) that no message points at any more. */
+export async function deleteUnreferencedFiles(fileIds: string[]) {
+  if (!fileIds.length) return 0;
+  const orphans = await db
+    .select({ id: files.id, url: files.url })
+    .from(files)
+    .where(
+      and(
+        inArray(files.id, fileIds),
+        sql`not exists (select 1 from ${messages} m where m.file_id = ${files.id})`,
+      ),
+    );
+  if (!orphans.length) return 0;
+  await deleteBlobs(orphans.map((o) => o.url));
+  await db.delete(files).where(inArray(files.id, orphans.map((o) => o.id)));
+  return orphans.length;
+}
+
+/** Delete the blob of a file but keep messages: they show "file dihapus". */
+export async function expireFiles(fileIds: string[]) {
+  if (!fileIds.length) return;
+  const rows = await db.select({ url: files.url }).from(files).where(inArray(files.id, fileIds));
+  await deleteBlobs(rows.map((r) => r.url));
+  await db.update(files).set({ deletedAt: new Date() }).where(inArray(files.id, fileIds));
+}
+
+async function deleteBlobs(urls: string[]) {
+  if (!urls.length || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  try {
+    await del(urls);
+  } catch (err) {
+    // The cleanup cron retries blobs that no row points at.
+    console.error("blob delete failed", err);
+  }
 }
 
 export async function markRead(roomId: string, userId: string) {

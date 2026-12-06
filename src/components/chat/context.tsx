@@ -13,6 +13,7 @@ export interface Flight {
 
 export interface ChatCtx {
   me: UserLite;
+  isAdmin: boolean;
   appName: string;
   rooms: RoomSummary[];
   activeRoomId: string | null;
@@ -25,8 +26,12 @@ export interface ChatCtx {
   selectRoom: (id: string) => void;
   sendText: (roomId: string, body: string) => Promise<void>;
   sendSticker: (roomId: string, stickerId: string) => Promise<void>;
+  editMessage: (messageId: string, body: string) => Promise<void>;
+  deleteMessage: (messageId: string) => Promise<void>;
+  leaveRoom: (roomId: string) => Promise<void>;
   sendFiles: (roomId: string, files: File[], caption?: string) => void;
   dismissUpload: (key: string) => void;
+  retryUpload: (key: string) => void;
   loadOlder: (roomId: string) => Promise<void>;
   openForward: (file: MessageDTO["file"] & {}, fromRoomId: string, origin: DOMRect | null) => void;
   toggleFilePanel: () => void;
