@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/session";
+import { needsSetup } from "@/server/setup";
 import { APP_NAME } from "@/config/app";
 import { AuthForm } from "./auth-form";
 
@@ -9,6 +10,8 @@ export const metadata: Metadata = { title: "Masuk" };
 
 async function RedirectIfSignedIn() {
   if (await getCurrentUser()) redirect("/");
+  // Fresh database: the first admin is created at /setup.
+  if (await needsSetup()) redirect("/setup");
   return null;
 }
 

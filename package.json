@@ -8,14 +8,15 @@
     "start": "next start",
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/migrate.mjs",
     "db:studio": "drizzle-kit studio",
     "typecheck": "next typegen && tsc --noEmit",
     "stickers": "node scripts/build-stickers.mjs",
-    "prebuild": "node scripts/build-stickers.mjs",
+    "prebuild": "node scripts/build-stickers.mjs && node scripts/migrate.mjs",
     "admin:create": "node scripts/create-admin.mjs",
     "push:keys": "web-push generate-vapid-keys",
-    "test": "playwright test"
+    "test": "playwright test",
+    "db:migrate:kit": "drizzle-kit migrate"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
