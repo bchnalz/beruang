@@ -21,7 +21,7 @@ import { EmptyState } from "./empty-state";
 const LAST_ROOM_KEY = "beruang:last-room";
 const POLL_MS = 4000;
 
-export function ChatApp(props: { me: UserLite; appName: string }) {
+export function ChatApp(props: { me: UserLite; appName: string; isAdmin: boolean }) {
   return (
     <MotionConfig reducedMotion="user">
       <ToastProvider>
@@ -34,10 +34,34 @@ export function ChatApp(props: { me: UserLite; appName: string }) {
 function mergeMessages(list: MessageDTO[] = [], incoming: MessageDTO[]) {
   const byId = new Map(list.map((m) => [m.id, m]));
   for (const m of incoming) byId.set(m.id, m);
-  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return [...byId.values()].sort((a, b) => a.seq - b.seq);
 }
 
-function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A short two-tone chime, generated so there is no audio file to ship. */
+function chime() {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new Ctx();
+    const now = ctx.currentTime;
+    [660, 880].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      osc.type = "sine";
+      gain.gain.setValueAtTime(0.0001, now + i * 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.12 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + i * 0.12);
+      osc.stop(now + i * 0.12 + 0.3);
+    });
+    setTimeout(() => void ctx.close(), 800);
+  } catch {}
+}
+
+function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; isAdmin: boolean }) {
   const toast = useToast();
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [roomsLoaded, setRoomsLoaded] = useState(false);
@@ -108,7 +132,7 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
     const first = messages[roomId]?.[0];
     if (!first) return;
     const { messages: list } = await api<{ messages: MessageDTO[] }>(
-      `/api/rooms/${roomId}/messages?before=${encodeURIComponent(first.createdAt)}`,
+      `/api/rooms/${roomId}/messages?before=${first.seq}`,
     );
     setMessages((m) => ({ ...m, [roomId]: mergeMessages(m[roomId], list) }));
     setHasMore((h) => ({ ...h, [roomId]: list.length >= 50 }));
@@ -118,12 +142,21 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
     (msg: MessageDTO) => {
       if (msg.sender.id === me.id || msg.kind === "system") return;
       const room = rooms.find((r) => r.id === msg.roomId);
-      const mentioned = msg.body.toLowerCase().includes(`@${me.name.toLowerCase().split(" ")[0]}`);
+      const mentioned =
+        msg.kind === "text" &&
+        Boolean(me.username) &&
+        new RegExp(`(^|[^\\w.@])@${escapeRe(me.username!)}(?![\\w-])`, "i").test(msg.body);
       const visible = document.visibilityState === "visible" && activeRef.current === msg.roomId;
       if (visible || !(room?.isDirect || mentioned)) return;
+      chime();
       if ("Notification" in window && Notification.permission === "granted") {
+        const body = msg.file
+          ? `Mengirim file: ${msg.file.name}`
+          : msg.kind === "sticker"
+            ? "Mengirim stiker"
+            : msg.body.slice(0, 140);
         const n = new Notification(room?.isDirect ? msg.sender.name : `${msg.sender.name} di ${room?.name ?? appName}`, {
-          body: msg.file ? `Mengirim file: ${msg.file.name}` : msg.body.slice(0, 140),
+          body,
           tag: msg.roomId,
         });
         n.onclick = () => {
@@ -132,7 +165,7 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
         };
       }
     },
-    [me.id, me.name, rooms, appName],
+    [me.id, me.username, rooms, appName],
   );
 
   const receive = useCallback(
@@ -158,22 +191,78 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
     [me.id],
   );
 
+  const removeMessage = useCallback((roomId: string, messageId: string) => {
+    setMessages((m) => (m[roomId] ? { ...m, [roomId]: m[roomId].filter((x) => x.id !== messageId) } : m));
+  }, []);
+
+  const replaceMessage = useCallback((msg: MessageDTO) => {
+    setMessages((m) =>
+      m[msg.roomId] ? { ...m, [msg.roomId]: m[msg.roomId].map((x) => (x.id === msg.id ? msg : x)) } : m,
+    );
+  }, []);
+
+  /** Leave the view of a room we are no longer in. */
+  const dropRoom = useCallback(
+    async (roomId: string) => {
+      setMessages((m) => {
+        const next = { ...m };
+        delete next[roomId];
+        return next;
+      });
+      const list = await reloadRooms();
+      if (activeRef.current === roomId) {
+        const next = list[0];
+        if (next) selectRef.current(next.id);
+        else setActiveRoomId(null);
+      }
+    },
+    [reloadRooms],
+  );
+
   const onEvent = useCallback(
     (e: RealtimeEvent) => {
       if (e.type === "message.created") {
         receive(e.message);
         notify(e.message);
+      } else if (e.type === "message.updated") {
+        replaceMessage(e.message);
+      } else if (e.type === "message.deleted") {
+        removeMessage(e.roomId, e.messageId);
+      } else if (e.type === "room.removed") {
+        void dropRoom(e.roomId);
+      } else if (e.type === "session.ended") {
+        window.location.href = "/masuk";
       } else {
         void reloadRooms();
       }
     },
-    [receive, notify, reloadRooms],
+    [receive, notify, reloadRooms, replaceMessage, removeMessage, dropRoom],
   );
 
+  /**
+   * After a dropped connection, fetch what every cached room missed (not just
+   * the open one), so no conversation silently has holes.
+   */
   const resync = useCallback(() => {
     void reloadRooms();
-    const id = activeRef.current;
-    if (id) void loadMessages(id);
+    for (const [roomId, list] of Object.entries(messagesRef.current)) {
+      const last = list.at(-1);
+      if (!last) {
+        void loadMessages(roomId);
+        continue;
+      }
+      api<{ messages: MessageDTO[] }>(`/api/rooms/${roomId}/messages?after=${last.seq}&limit=200`)
+        .then(({ messages: missed }) => {
+          if (missed.length >= 200) {
+            // Too far behind: start this room fresh.
+            setMessages((m) => ({ ...m, [roomId]: [] }));
+            void loadMessages(roomId);
+          } else if (missed.length) {
+            setMessages((m) => ({ ...m, [roomId]: mergeMessages(m[roomId], missed) }));
+          }
+        })
+        .catch(() => {});
+    }
   }, [reloadRooms, loadMessages]);
 
   const { state: connection } = useRealtime({
@@ -192,13 +281,19 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
       const id = activeRef.current;
       const last = id ? messages[id]?.at(-1) : null;
       if (id && last) {
-        api<{ messages: MessageDTO[] }>(`/api/rooms/${id}/messages?after=${encodeURIComponent(last.createdAt)}`)
+        api<{ messages: MessageDTO[] }>(`/api/rooms/${id}/messages?after=${last.seq}`)
           .then(({ messages: list }) => list.forEach(receive))
           .catch(() => {});
       }
     }, POLL_MS);
     return () => clearInterval(t);
   }, [connection, messages, receive, reloadRooms]);
+
+  // Small laptop screens (or a zoomed browser): start with the file panel closed.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (window.innerWidth < 1100) setFilePanelOpen(false);
+  }, []);
 
   // Mark read when the tab becomes visible again.
   useEffect(() => {
@@ -236,6 +331,52 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
     },
     [receive],
   );
+
+  const editMessage = useCallback(
+    async (messageId: string, body: string) => {
+      const { message } = await api<{ message: MessageDTO }>(`/api/messages/${messageId}`, {
+        method: "PATCH",
+        json: { body },
+      });
+      replaceMessage(message);
+    },
+    [replaceMessage],
+  );
+
+  const deleteMessage = useCallback(
+    async (messageId: string) => {
+      const roomId = Object.entries(messagesRef.current).find(([, l]) => l.some((m) => m.id === messageId))?.[0];
+      await api(`/api/messages/${messageId}`, { method: "DELETE" });
+      if (roomId) removeMessage(roomId, messageId);
+    },
+    [removeMessage],
+  );
+
+  const leaveRoom = useCallback(
+    async (roomId: string) => {
+      await api(`/api/rooms/${roomId}/members/${me.id}`, { method: "DELETE" });
+      await dropRoom(roomId);
+    },
+    [me.id, dropRoom],
+  );
+
+  // Unread count in the tab title, so a background tab still shows activity.
+  const totalUnread = rooms.reduce((n, r) => n + r.unread, 0);
+  useEffect(() => {
+    document.title = totalUnread > 0 ? `(${totalUnread > 99 ? "99+" : totalUnread}) ${appName}` : appName;
+  }, [totalUnread, appName]);
+
+  // Warn before closing the tab while files are still uploading.
+  const uploading = uploads.items.some((u) => u.status !== "error");
+  useEffect(() => {
+    if (!uploading) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [uploading]);
 
   const launchFlights = useCallback((list: Omit<Flight, "id">[]) => {
     setFlights((f) => [...f, ...list.map((x) => ({ ...x, id: crypto.randomUUID() }))]);
@@ -275,6 +416,7 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
   const ctx: ChatCtx = useMemo(
     () => ({
       me,
+      isAdmin,
       appName,
       rooms,
       activeRoomId,
@@ -287,8 +429,12 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
       selectRoom,
       sendText,
       sendSticker,
+      editMessage,
+      deleteMessage,
+      leaveRoom,
       sendFiles: uploads.start,
       dismissUpload: uploads.dismiss,
+      retryUpload: uploads.retry,
       loadOlder,
       openForward: (file, fromRoomId, origin) => setForward({ file, fromRoomId, origin }),
       toggleFilePanel: () => setFilePanelOpen((o) => !o),
@@ -298,12 +444,12 @@ function ChatShell({ me, appName }: { me: UserLite; appName: string }) {
       reloadRooms: async () => void (await reloadRooms()),
       launchFlights,
     }),
-    [me, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, filePanelOpen, pulseRoomId, sendText, sendSticker, loadOlder, reloadRooms, launchFlights],
+    [me, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, loadOlder, reloadRooms, launchFlights],
   );
 
   return (
     <Chat.Provider value={ctx}>
-      <div className="flex h-dvh min-w-[960px] overflow-hidden bg-cream">
+      <div className="flex h-dvh min-w-[840px] overflow-hidden bg-cream">
         <Sidebar connection={connection} />
         <main className="flex min-w-0 flex-1">
           {activeRoom ? (

@@ -6,6 +6,7 @@ import { badRequest, route } from "@/server/http";
 import { requireUser } from "@/server/session";
 import { requireMember } from "@/server/access";
 import { roomUploadPrefix } from "@/lib/uploads";
+import { limits } from "@/server/rate-limit";
 
 const Payload = z.object({ roomId: z.string().min(1) });
 
@@ -20,6 +21,7 @@ export const POST = route(async (req: Request) => {
     request: req,
     onBeforeGenerateToken: async (pathname, clientPayload) => {
       const me = await requireUser();
+      await limits.upload(me.id);
       let parsed: z.infer<typeof Payload>;
       try {
         parsed = Payload.parse(JSON.parse(clientPayload ?? "{}"));

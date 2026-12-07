@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/toasts";
 import { UserPicker, useDirectory } from "./user-picker";
+import { useChat } from "./context";
 
 type Member = UserLite & { role: "owner" | "admin" | "member" };
 const roleLabel = { owner: "Pemilik", admin: "Admin", member: "Anggota" };
@@ -23,7 +24,9 @@ export function MembersDialog({ room, open, onClose }: { room: RoomSummary; open
 
 function MembersBody({ room }: { room: RoomSummary }) {
   const toast = useToast();
-  const canManage = room.role !== "member";
+  const { me, isAdmin, leaveRoom, reloadRooms } = useChat();
+  const canManage = room.role !== "member" || isAdmin;
+  const [armed, setArmed] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -57,6 +60,53 @@ function MembersBody({ room }: { room: RoomSummary }) {
     }
   }
 
+  async function remove(m: Member) {
+    if (armed !== `remove:${m.id}`) return setArmed(`remove:${m.id}`);
+    setArmed(null);
+    try {
+      await api(`/api/rooms/${room.id}/members/${m.id}`, { method: "DELETE" });
+      toast("ok", `${m.name} dikeluarkan`);
+      load();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Gagal mengeluarkan anggota.");
+    }
+  }
+
+  async function toggleAdmin(m: Member) {
+    try {
+      await api(`/api/rooms/${room.id}/members/${m.id}`, {
+        method: "PATCH",
+        json: { role: m.role === "member" ? "admin" : "member" },
+      });
+      load();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Gagal mengubah peran.");
+    }
+  }
+
+  async function leave() {
+    if (armed !== "leave") return setArmed("leave");
+    try {
+      await leaveRoom(room.id);
+      toast("ok", `Anda keluar dari ${room.name}`);
+    } catch (err) {
+      setArmed(null);
+      toast("error", err instanceof Error ? err.message : "Gagal keluar dari ruangan.");
+    }
+  }
+
+  async function deleteRoom() {
+    if (armed !== "delete") return setArmed("delete");
+    try {
+      await api(`/api/rooms/${room.id}`, { method: "DELETE" });
+      toast("ok", `Ruangan ${room.name} dihapus`);
+      await reloadRooms();
+    } catch (err) {
+      setArmed(null);
+      toast("error", err instanceof Error ? err.message : "Gagal menghapus ruangan.");
+    }
+  }
+
   return (
       <div className="px-5 py-4">
         {adding ? (
@@ -87,17 +137,47 @@ function MembersBody({ room }: { room: RoomSummary }) {
                   <Avatar id={m.id} name={m.name} size={26} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-medium text-ink">{m.name}</span>
-                    <span className="block truncate text-[12px] text-ink-2">{m.email}</span>
+                    {m.username && <span className="block truncate text-[12px] text-ink-2">@{m.username}</span>}
                   </span>
-                  <span className="text-[12px] text-ink-2">{roleLabel[m.role]}</span>
+                  {canManage && m.id !== me.id && m.role !== "owner" ? (
+                    <>
+                      <button
+                        onClick={() => toggleAdmin(m)}
+                        title={m.role === "member" ? "Jadikan admin ruangan" : "Jadikan anggota biasa"}
+                        className="rounded-md px-1.5 py-1 text-[12px] text-ink-2 transition-colors hover:bg-wash hover:text-ink"
+                      >
+                        {roleLabel[m.role]}
+                      </button>
+                      <button
+                        onClick={() => remove(m)}
+                        className={`rounded-md px-1.5 py-1 text-[12px] font-medium transition-colors ${
+                          armed === `remove:${m.id}` ? "bg-danger text-white" : "text-danger hover:bg-danger/10"
+                        }`}
+                      >
+                        {armed === `remove:${m.id}` ? "Yakin?" : "Keluarkan"}
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-[12px] text-ink-2">{roleLabel[m.role]}</span>
+                  )}
                 </li>
               ))}
             </ul>
-            {canManage && (
-              <div className="mt-4 flex justify-end">
-                <Button onClick={() => setAdding(true)}>Tambah anggota</Button>
-              </div>
-            )}
+            <div className="mt-4 flex items-center gap-2">
+              <Button variant={armed === "leave" ? "danger" : "ghost"} onClick={leave}>
+                {armed === "leave" ? "Yakin keluar?" : "Keluar dari ruangan"}
+              </Button>
+              {(room.role === "owner" || isAdmin) && (
+                <Button variant={armed === "delete" ? "danger" : "ghost"} onClick={deleteRoom}>
+                  {armed === "delete" ? "Hapus semua pesan?" : "Hapus ruangan"}
+                </Button>
+              )}
+              {canManage && (
+                <Button className="ml-auto" onClick={() => setAdding(true)}>
+                  Tambah anggota
+                </Button>
+              )}
+            </div>
           </>
         )}
       </div>

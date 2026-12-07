@@ -18,7 +18,7 @@ const GROUP_MS = 5 * 60 * 1000;
 type Pending = { clientId: string; body: string; failed: boolean };
 
 export function RoomView({ room }: { room: RoomSummary }) {
-  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, sendFiles, sendText, sendSticker, toggleFilePanel, filePanelOpen, openForward } = useChat();
+  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, retryUpload, sendFiles, sendText, sendSticker, toggleFilePanel, filePanelOpen, openForward } = useChat();
   const toast = useToast();
   const list = messages[room.id];
   const roomUploads = uploads.filter((u) => u.roomId === room.id);
@@ -80,7 +80,7 @@ export function RoomView({ room }: { room: RoomSummary }) {
       const t = e.target as HTMLElement;
       if (t.closest("input,textarea,[contenteditable]")) return;
       if (e.shiftKey && e.key.toLowerCase() === "f") {
-        const last = [...(list ?? [])].reverse().find((m) => m.file);
+        const last = [...(list ?? [])].reverse().find((m) => m.file && !m.file.deleted);
         if (last?.file) {
           e.preventDefault();
           openForward(last.file, room.id, null);
@@ -147,12 +147,15 @@ export function RoomView({ room }: { room: RoomSummary }) {
         ) : (
           <>
             {!hasMore[room.id] && <RoomIntro room={room} empty={list.length === 0} />}
-            <MessageList list={list} openedAt={openedAt} />
+            <div role="log" aria-live="polite" aria-relevant="additions" aria-label={`Pesan di ${room.name}`}>
+              <MessageList list={list} openedAt={openedAt} />
+            </div>
             {pending.map((p) => (
               <div key={p.clientId} className="relative">
                 <MessageItem
                   message={{
                     id: p.clientId,
+                    seq: Number.MAX_SAFE_INTEGER,
                     roomId: room.id,
                     kind: "text",
                     body: p.body,
@@ -196,7 +199,15 @@ export function RoomView({ room }: { room: RoomSummary }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-medium text-ink">{u.name}</p>
                 {u.status === "error" ? (
-                  <p className="text-[12px] text-danger">{u.error ?? "Gagal."}</p>
+                  <p className="flex items-center gap-2 text-[12px] text-danger">
+                    <span className="truncate">{u.error ?? "Gagal."}</span>
+                    <button
+                      onClick={() => retryUpload(u.key)}
+                      className="inline-flex shrink-0 items-center gap-1 font-medium underline underline-offset-2"
+                    >
+                      <RotateCcw className="size-3" aria-hidden /> Coba lagi
+                    </button>
+                  </p>
                 ) : (
                   <>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">

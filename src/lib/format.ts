@@ -35,7 +35,7 @@ export type FileKind = "image" | "video" | "audio" | "pdf" | "doc" | "sheet" | "
 
 export function fileKind(contentType: string, name: string): FileKind {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
-  if (contentType.startsWith("image/")) return "image";
+  if (contentType.startsWith("image/") && !contentType.includes("svg")) return "image";
   if (contentType.startsWith("video/")) return "video";
   if (contentType.startsWith("audio/")) return "audio";
   if (contentType === "application/pdf" || ext === "pdf") return "pdf";
@@ -63,3 +63,13 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((p) => p[0]!.toUpperCase())
     .join("");
+
+/**
+ * Types safe to open in the browser tab: they cannot run script. HTML, SVG
+ * and anything else always download.
+ */
+export function canPreviewInline(contentType: string) {
+  const t = contentType.toLowerCase().split(";")[0].trim();
+  if (t.startsWith("image/")) return !t.includes("svg");
+  return t.startsWith("video/") || t.startsWith("audio/") || t === "application/pdf" || t === "text/plain";
+}

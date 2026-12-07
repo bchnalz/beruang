@@ -3,6 +3,8 @@ import {
   bigint,
   boolean,
   index,
+  integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -29,6 +31,15 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** Login name (lowercase). Accounts are created by an admin, never by sign-up. */
+  username: text("username").unique(),
+  displayUsername: text("display_username"),
+  /** "admin" can open /admin and manage every account and room. */
+  role: text("role").notNull().default("user"),
+  /** Set when an admin creates the account or resets its password. */
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
+  /** A deactivated account cannot sign in and has no sessions. */
+  deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -87,6 +98,14 @@ export const verification = pgTable("verification", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+/** Better Auth rate-limit counters, shared by every serverless instance. */
+export const rateLimit = pgTable("rate_limit", {
+  id: id(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
 /* ------------------------------------------------------------------ */
@@ -161,14 +180,21 @@ export const files = pgTable(
       .notNull()
       .references(() => user.id),
     createdAt: createdAt(),
+    /** The blob is gone (deleted by a person or by retention); the row stays for history. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (t) => [uniqueIndex("files_pathname_idx").on(t.pathname)],
+  (t) => [
+    uniqueIndex("files_pathname_idx").on(t.pathname),
+    index("files_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
+  ],
 );
 
 export const messages = pgTable(
   "messages",
   {
     id: id(),
+    /** Strictly increasing order of messages: the cursor for paging and resync. */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
     roomId: text("room_id")
       .notNull()
       .references(() => rooms.id, { onDelete: "cascade" }),
@@ -187,11 +213,31 @@ export const messages = pgTable(
   },
   (t) => [
     index("messages_room_created_idx").on(t.roomId, t.createdAt),
+    index("messages_room_seq_idx").on(t.roomId, t.seq),
     index("messages_file_idx").on(t.fileId),
     index("messages_search_idx").using(
       "gin",
       sql`to_tsvector('simple', ${t.body})`,
     ),
+  ],
+);
+
+/** Who did what: sign-in management, downloads, forwards, deletions. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: id(),
+    actorId: text("actor_id").references(() => user.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    roomId: text("room_id"),
+    meta: jsonb("meta").$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("audit_log_created_idx").on(t.createdAt),
+    index("audit_log_target_idx").on(t.targetType, t.targetId),
   ],
 );
 

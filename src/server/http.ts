@@ -5,6 +5,7 @@ export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -16,6 +17,8 @@ export const forbidden = (msg = "Anda tidak punya akses ke ruangan ini.") =>
   new HttpError(403, msg);
 export const notFound = (msg = "Tidak ditemukan.") => new HttpError(404, msg);
 export const badRequest = (msg: string) => new HttpError(400, msg);
+export const tooMany = () =>
+  new HttpError(429, "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.");
 
 /** Wrap a route handler so thrown HttpErrors and zod errors become JSON. */
 export function route<Args extends unknown[]>(
@@ -29,7 +32,10 @@ export function route<Args extends unknown[]>(
       return await handler(...args);
     } catch (err) {
       if (err instanceof HttpError) {
-        return NextResponse.json({ error: err.message }, { status: err.status });
+        return NextResponse.json(
+          { error: err.message, ...(err.code ? { code: err.code } : {}) },
+          { status: err.status },
+        );
       }
       if (err instanceof z.ZodError) {
         return NextResponse.json(

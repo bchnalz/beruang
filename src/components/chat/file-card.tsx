@@ -53,6 +53,20 @@ export function FileCard({ file, roomId }: { file: FileDTO; roomId: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const kind = fileKind(file.contentType, file.name);
 
+  if (file.deleted) {
+    return (
+      <div className="mt-1 flex w-[380px] max-w-full items-center gap-3 rounded-xl border border-dashed border-line bg-paper/60 p-2.5">
+        <FileGlyph file={file} />
+        <div className="min-w-0">
+          <p className="truncate text-[14px] text-ink-3 line-through" title={file.name}>
+            {file.name}
+          </p>
+          <p className="text-[12px] text-ink-3">File sudah dihapus dari penyimpanan</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={ref}

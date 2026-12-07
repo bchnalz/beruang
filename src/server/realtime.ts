@@ -12,6 +12,10 @@ let rest: Ably.Rest | null = null;
 
 export const realtimeEnabled = () => Boolean(process.env.ABLY_API_KEY);
 
+if (!realtimeEnabled() && process.env.VERCEL_ENV === "production") {
+  console.error("ABLY_API_KEY belum diatur di produksi: klien jatuh ke polling lambat.");
+}
+
 function client() {
   if (!realtimeEnabled()) return null;
   rest ??= new Ably.Rest({ key: process.env.ABLY_API_KEY! });
@@ -46,6 +50,8 @@ export async function createTokenRequest(userId: string, roomIds: string[]) {
   return c.auth.createTokenRequest({
     clientId: userId,
     capability: JSON.stringify(capability),
-    ttl: 60 * 60 * 1000,
+    // Short-lived: someone removed from a room (or deactivated) loses the
+    // capability within minutes, since the client must ask for a new token.
+    ttl: 10 * 60 * 1000,
   });
 }

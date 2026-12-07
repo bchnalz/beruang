@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { readJson, route } from "@/server/http";
 import { requireUser } from "@/server/session";
-import { requireMember } from "@/server/access";
+import { audit } from "@/server/audit";
+import { limits } from "@/server/rate-limit";
 import { forwardFile } from "@/server/mutations";
 
 const Forward = z.object({
@@ -15,10 +16,17 @@ export const POST = route(
   async (req: NextRequest, ctx: RouteContext<"/api/files/[fileId]/forward">) => {
     const me = await requireUser();
     const { fileId } = await ctx.params;
+    await limits.forward(me.id);
     const input = await readJson(req, Forward);
-    // You can only forward what you can see: the file must be in a room you're in.
-    await requireMember(input.fromRoomId, me.id);
+    // forwardFile checks the file is really in fromRoomId and that you are a
+    // member there and in every target room.
     const messages = await forwardFile({ ...input, fileId, senderId: me.id });
+    await audit(me.id, "file.forward", {
+      type: "file",
+      id: fileId,
+      roomId: input.fromRoomId,
+      meta: { to: messages.map((m) => m.roomId) },
+    });
     return NextResponse.json({ count: messages.length });
   },
 );

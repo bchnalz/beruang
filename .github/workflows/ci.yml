@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: beruang
+          POSTGRES_PASSWORD: beruang
+          POSTGRES_DB: beruang
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U beruang" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://beruang:beruang@localhost:5432/beruang
+      DATABASE_URL_UNPOOLED: postgres://beruang:beruang@localhost:5432/beruang
+      BETTER_AUTH_SECRET: ci-secret-ci-secret-ci-secret-1234567890
+      BETTER_AUTH_URL: http://localhost:3000
+      AUTH_SIGNIN_PER_IP_PER_MIN: "1000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm db:migrate
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test --trace off
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7

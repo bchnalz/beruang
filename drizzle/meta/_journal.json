@@ -15,6 +15,13 @@
       "when": 1796579897541,
       "tag": "0001_stickers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796582218421,
+      "tag": "0002_accounts_admin",
+      "breakpoints": true
     }
   ]
 }

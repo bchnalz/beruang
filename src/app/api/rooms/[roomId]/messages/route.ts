@@ -8,13 +8,13 @@ import { getMessages } from "@/server/queries";
 import { postFileMessage, postStickerMessage, postTextMessage } from "@/server/mutations";
 import { getSticker } from "@/config/stickers";
 import { roomUploadPrefix } from "@/lib/uploads";
+import { limits } from "@/server/rate-limit";
 
 type Ctx = RouteContext<"/api/rooms/[roomId]/messages">;
 
-const parseDate = (v: string | null) => {
-  if (!v) return undefined;
-  const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? undefined : d;
+const parseSeq = (v: string | null) => {
+  if (!v || !/^\d{1,18}$/.test(v)) return undefined;
+  return Number(v);
 };
 
 export const GET = route(async (req: NextRequest, ctx: Ctx) => {
@@ -23,8 +23,8 @@ export const GET = route(async (req: NextRequest, ctx: Ctx) => {
   await requireMember(roomId, me.id);
   const sp = req.nextUrl.searchParams;
   const messages = await getMessages(roomId, {
-    before: parseDate(sp.get("before")),
-    after: parseDate(sp.get("after")),
+    before: parseSeq(sp.get("before")),
+    after: parseSeq(sp.get("after")),
   });
   return NextResponse.json({ messages });
 });
@@ -50,6 +50,7 @@ export const POST = route(async (req: NextRequest, ctx: Ctx) => {
   const me = await requireUser();
   const { roomId } = await ctx.params;
   await requireMember(roomId, me.id);
+  await limits.message(me.id);
   const input = await readJson(req, PostMessage);
 
   if (input.kind === "text") {

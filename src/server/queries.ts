@@ -1,5 +1,5 @@
 import "server-only";
-import { aliasedTable, and, desc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
+import { aliasedTable, and, desc, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { files, messages, roomMembers, rooms, user } from "@/db/schema";
 import type {
@@ -14,7 +14,7 @@ import { MESSAGE_PAGE_SIZE } from "@/config/app";
 const userLite = {
   id: user.id,
   name: user.name,
-  email: user.email,
+  username: user.username,
   image: user.image,
 };
 
@@ -89,6 +89,7 @@ export function toMessageDTO(row: MessageRow): MessageDTO {
   const { message: m, sender, file, forwardedRoom: fr } = row;
   return {
     id: m.id,
+    seq: m.seq,
     roomId: m.roomId,
     kind: m.kind,
     body: m.body,
@@ -103,23 +104,33 @@ export function toMessageDTO(row: MessageRow): MessageDTO {
           sizeBytes: file.sizeBytes,
           createdAt: file.createdAt.toISOString(),
           uploadedBy: file.uploadedBy,
+          deleted: Boolean(file.deletedAt),
         }
       : null,
     forwardedFrom: fr?.id ? { id: fr.id, name: fr.name } : null,
   };
 }
 
+/**
+ * A page of messages ordered by `seq`. `before` pages back in history;
+ * `after` returns what came since (oldest first, used to resync after a
+ * dropped connection).
+ */
 export async function getMessages(
   roomId: string,
-  opts: { before?: Date; after?: Date; limit?: number } = {},
+  opts: { before?: number; after?: number; limit?: number } = {},
 ): Promise<MessageDTO[]> {
-  const limit = Math.min(opts.limit ?? MESSAGE_PAGE_SIZE, 100);
+  const limit = Math.min(opts.limit ?? MESSAGE_PAGE_SIZE, 200);
   const conds = [eq(messages.roomId, roomId)];
-  if (opts.before) conds.push(lt(messages.createdAt, opts.before));
-  if (opts.after) conds.push(gt(messages.createdAt, opts.after));
+  if (opts.before !== undefined) conds.push(lt(messages.seq, opts.before));
+  if (opts.after !== undefined) {
+    conds.push(gt(messages.seq, opts.after));
+    const rows = await messageQuery().where(and(...conds)).orderBy(messages.seq).limit(limit);
+    return rows.map(toMessageDTO);
+  }
   const rows = await messageQuery()
     .where(and(...conds))
-    .orderBy(desc(messages.createdAt))
+    .orderBy(desc(messages.seq))
     .limit(limit);
   return rows.reverse().map(toMessageDTO);
 }
@@ -129,14 +140,20 @@ export async function getMessageById(id: string) {
   return row ? toMessageDTO(row) : null;
 }
 
+export async function getMessagesByIds(ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await messageQuery().where(inArray(messages.id, ids)).orderBy(messages.seq);
+  return rows.map(toMessageDTO);
+}
+
 export async function listRoomFiles(roomId: string): Promise<RoomFileDTO[]> {
   const rows = await db
     .select({ message: messages, file: files, sharedBy: userLite })
     .from(messages)
     .innerJoin(files, eq(files.id, messages.fileId))
     .innerJoin(user, eq(user.id, messages.senderId))
-    .where(eq(messages.roomId, roomId))
-    .orderBy(desc(messages.createdAt))
+    .where(and(eq(messages.roomId, roomId), isNull(files.deletedAt)))
+    .orderBy(desc(messages.seq))
     .limit(500);
   return rows.map(({ message, file, sharedBy }) => ({
     id: file.id,
@@ -145,6 +162,7 @@ export async function listRoomFiles(roomId: string): Promise<RoomFileDTO[]> {
     sizeBytes: file.sizeBytes,
     createdAt: file.createdAt.toISOString(),
     uploadedBy: file.uploadedBy,
+    deleted: false,
     messageId: message.id,
     sharedAt: message.createdAt.toISOString(),
     sharedBy,
@@ -168,7 +186,7 @@ export async function searchMessages(
       sql`${messages.kind} <> 'sticker' and (to_tsvector('simple', ${messages.body}) @@ websearch_to_tsquery('simple', ${term})
            or ${files.name} ilike ${like})`,
     )
-    .orderBy(desc(messages.createdAt))
+    .orderBy(desc(messages.seq))
     .limit(40);
 
   if (rows.length === 0) return [];
@@ -190,7 +208,7 @@ export async function listDirectory(excludeUserId: string): Promise<UserLite[]> 
   return db
     .select(userLite)
     .from(user)
-    .where(ne(user.id, excludeUserId))
+    .where(and(ne(user.id, excludeUserId), isNull(user.deactivatedAt)))
     .orderBy(user.name)
     .limit(500);
 }

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Hash, Lock, LogOut, Plus, Search, MessageCirclePlus } from "lucide-react";
+import Link from "next/link";
+import { Hash, KeyRound, Lock, LogOut, Plus, Search, MessageCirclePlus, ShieldCheck } from "lucide-react";
 import { signOut } from "@/lib/auth-client";
 import type { ConnectionState } from "@/lib/realtime/client";
 import type { RoomSummary } from "@/lib/types";
@@ -18,7 +19,7 @@ const connLabel: Record<ConnectionState, string> = {
 };
 
 export function Sidebar({ connection }: { connection: ConnectionState }) {
-  const { appName, rooms, me, openNewRoom, openPalette, openDirect } = useChat();
+  const { appName, rooms, me, isAdmin, openNewRoom, openPalette, openDirect } = useChat();
   const groups = rooms.filter((r) => !r.isDirect);
   const dms = rooms.filter((r) => r.isDirect);
   const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
@@ -31,6 +32,15 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
           <img src="/icon.png" alt="" width={26} height={26} className="rounded-md" />
           {appName}
         </span>
+        {isAdmin && (
+          <Link
+            href="/admin"
+            title="Halaman admin: pengguna, ruangan, log"
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-paper hover:text-ink"
+          >
+            <ShieldCheck className="size-3.5" aria-hidden /> Admin
+          </Link>
+        )}
       </div>
 
       <div className="px-3 pb-2">
@@ -61,7 +71,9 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
       <div className="flex items-center gap-2.5 border-t border-line px-3 py-2.5">
         <Avatar id={me.id} name={me.name} size={30} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-ink">{me.name}</p>
+          <p className="truncate text-[13px] font-medium text-ink" title={me.username ? `@${me.username}` : undefined}>
+            {me.name}
+          </p>
           <p className="flex items-center gap-1.5 text-[12px] text-ink-2">
             <span
               className={`size-1.5 rounded-full ${
@@ -71,6 +83,14 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
             {connLabel[connection]}
           </p>
         </div>
+        <Link
+          href="/ganti-password"
+          aria-label="Ganti kata sandi"
+          title="Ganti kata sandi"
+          className="grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink"
+        >
+          <KeyRound className="size-4" />
+        </Link>
         <button
           aria-label="Keluar"
           title="Keluar"

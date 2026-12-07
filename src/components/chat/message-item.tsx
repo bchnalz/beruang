@@ -1,33 +1,146 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { CornerUpRight } from "lucide-react";
+import { CornerUpRight, Pencil, Trash2 } from "lucide-react";
+import { useChat } from "./context";
+import { useToast } from "@/components/ui/toasts";
 import { formatTime } from "@/lib/format";
 import type { MessageDTO } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
 import { FileCard } from "./file-card";
 import { getSticker } from "@/config/stickers";
 
-/** Highlight @mentions and turn URLs into links. */
+const TOKEN = /(https?:\/\/[^\s<>"]+|(?<![\p{L}\d_.@])@[a-z0-9][a-z0-9._-]*[a-z0-9_])/giu;
+
+/** Highlight @mentions and turn URLs into links (email addresses stay plain). */
 function RichText({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s]+|@[\p{L}\d_.-]+)/gu);
+  const parts = text.split(TOKEN);
   return (
     <>
-      {parts.map((p, i) =>
-        /^https?:\/\//.test(p) ? (
-          <a key={i} href={p} target="_blank" rel="noreferrer" className="text-amethyst-strong underline underline-offset-[3px]">
-            {p}
-          </a>
-        ) : p.startsWith("@") ? (
+      {parts.map((p, i) => {
+        if (/^https?:\/\//i.test(p)) {
+          // Trailing punctuation usually ends the sentence, not the URL.
+          const m = p.match(/^([^]*?)([.,;:!?)\]]+)?$/)!;
+          return (
+            <span key={i}>
+              <a href={m[1]} target="_blank" rel="noreferrer noopener" className="text-amethyst-strong underline underline-offset-[3px]">
+                {m[1]}
+              </a>
+              {m[2]}
+            </span>
+          );
+        }
+        return i % 2 === 1 && p.startsWith("@") ? (
           <span key={i} className="rounded bg-lavender/55 px-0.5 font-medium text-ink">
             {p}
           </span>
         ) : (
           p
-        ),
-      )}
+        );
+      })}
     </>
+  );
+}
+
+const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+function MessageActions({ m, onEdit }: { m: MessageDTO; onEdit: () => void }) {
+  const { me, isAdmin, activeRoom, deleteMessage } = useChat();
+  const toast = useToast();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const [now] = useState(() => Date.now());
+  const mine = m.sender.id === me.id;
+  const canEdit = mine && (m.kind === "text" || m.kind === "file") && now - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS;
+  const canDelete = mine || isAdmin || (activeRoom?.role !== "member" && !activeRoom?.isDirect);
+  if (!canEdit && !canDelete) return null;
+  return (
+    <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5 shadow-[0_2px_8px_-4px_rgba(45,36,54,0.25)] group-focus-within:flex group-hover:flex">
+      {canEdit && (
+        <button
+          onClick={onEdit}
+          aria-label={m.kind === "file" ? "Edit keterangan" : "Edit pesan"}
+          title="Edit"
+          className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-wash hover:text-ink"
+        >
+          <Pencil className="size-3.5" />
+        </button>
+      )}
+      {canDelete && (
+        <button
+          onClick={async () => {
+            if (!armed) return setArmed(true);
+            try {
+              await deleteMessage(m.id);
+            } catch (err) {
+              setArmed(false);
+              toast("error", err instanceof Error ? err.message : "Gagal menghapus pesan.");
+            }
+          }}
+          aria-label={armed ? "Klik lagi untuk menghapus" : "Hapus pesan"}
+          title={m.file ? "Hapus (file ikut terhapus jika tidak ada di ruangan lain)" : "Hapus"}
+          className={`inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium ${
+            armed ? "bg-danger text-white" : "text-ink-2 hover:bg-wash hover:text-danger"
+          }`}
+        >
+          <Trash2 className="size-3.5" />
+          {armed && "Hapus?"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function EditBox({ m, onDone }: { m: MessageDTO; onDone: () => void }) {
+  const { editMessage } = useChat();
+  const toast = useToast();
+  const [text, setText] = useState(m.body);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  async function save() {
+    const body = text.trim();
+    if (body === m.body.trim()) return onDone();
+    if (!body && m.kind === "text") return toast("error", "Pesan tidak boleh kosong. Hapus saja jika tidak perlu.");
+    setBusy(true);
+    try {
+      await editMessage(m.id, body);
+      onDone();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Gagal menyimpan.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-1">
+      <textarea
+        ref={ref}
+        value={text}
+        rows={Math.min(8, text.split("\n").length + 1)}
+        disabled={busy}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onDone();
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void save();
+          }
+        }}
+        aria-label="Edit pesan"
+        className="w-full resize-none rounded-lg border border-amethyst bg-paper px-3 py-2 text-[15px] leading-[1.5] text-ink focus:outline-none"
+      />
+      <p className="text-[12px] text-ink-3">Enter untuk simpan, Esc untuk batal.</p>
+    </div>
   );
 }
 
@@ -60,6 +173,7 @@ export const MessageItem = memo(function MessageItem({
   animate: boolean;
   pending?: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
   if (m.kind === "system") {
     return (
       <p className="py-1.5 text-center text-[12px] text-ink-3">
@@ -73,8 +187,9 @@ export const MessageItem = memo(function MessageItem({
       initial={animate ? { opacity: 0, y: 6 } : false}
       animate={{ opacity: pending ? 0.6 : 1, y: 0 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className={`group flex gap-3 rounded-lg px-3 py-0.5 transition-colors hover:bg-paper/70 ${grouped ? "" : "mt-3"}`}
+      className={`group relative flex gap-3 rounded-lg px-3 py-0.5 transition-colors hover:bg-paper/70 ${grouped ? "" : "mt-3"}`}
     >
+      {!pending && !editing && <MessageActions m={m} onEdit={() => setEditing(true)} />}
       <div className="w-8 shrink-0 pt-0.5">
         {grouped ? (
           <span className="tabular invisible block pt-0.5 text-right text-[11px] text-ink-3 group-hover:visible">
@@ -99,10 +214,15 @@ export const MessageItem = memo(function MessageItem({
         )}
         {m.kind === "sticker" ? (
           <StickerView id={m.body} animate={animate} />
-        ) : m.body && (
-          <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.5] text-ink">
-            <RichText text={m.body} />
-          </p>
+        ) : editing ? (
+          <EditBox m={m} onDone={() => setEditing(false)} />
+        ) : (
+          m.body && (
+            <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.5] text-ink">
+              <RichText text={m.body} />
+              {m.editedAt && <span className="ml-1 text-[12px] text-ink-3">(diedit)</span>}
+            </p>
+          )
         )}
         {m.file && <FileCard file={m.file} roomId={m.roomId} />}
       </div>

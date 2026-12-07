@@ -1,14 +1,17 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
-import { APIError } from "better-auth/api";
+import { username } from "better-auth/plugins";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { USERNAME_PATTERN } from "@/lib/usernames";
+import { rateLimit } from "@/server/rate-limit";
 
-const allowedDomains = (process.env.ALLOWED_EMAIL_DOMAINS || "")
-  .split(",")
-  .map((d) => d.trim().toLowerCase())
-  .filter(Boolean);
-
+/**
+ * Accounts are made by an admin (see /admin), never by sign-up. People sign
+ * in with a username; email is optional and only kept for contact.
+ */
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
     provider: "pg",
@@ -17,34 +20,93 @@ export const auth = betterAuth({
       session: schema.session,
       account: schema.account,
       verification: schema.verification,
+      rateLimit: schema.rateLimit,
     },
   }),
   emailAndPassword: {
     enabled: true,
+    disableSignUp: true,
     minPasswordLength: 8,
-    autoSignIn: true,
+    maxPasswordLength: 128,
+  },
+  // Only username sign-in, password change and session endpoints are needed.
+  disabledPaths: [
+    "/sign-up/email",
+    "/sign-in/email",
+    "/is-username-available",
+    "/request-password-reset",
+    "/reset-password",
+    "/change-email",
+    "/delete-user",
+    "/update-user",
+    "/set-password",
+  ],
+  user: {
+    additionalFields: {
+      role: { type: "string", input: false, defaultValue: "user" },
+      mustChangePassword: { type: "boolean", input: false, defaultValue: false },
+      deactivatedAt: { type: "date", input: false, required: false },
+    },
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 30,
-    cookieCache: { enabled: true, maxAge: 60 * 5 },
+    expiresIn: 60 * 60 * 24 * 14,
+    updateAge: 60 * 60 * 24,
+    // No cookie cache: deactivating an account or resetting a password must
+    // take effect on the very next request, not minutes later.
+    cookieCache: { enabled: false },
+  },
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    window: 60,
+    max: 100,
+    // Per IP. A whole office often shares one public IP, so this is loose;
+    // the per-username limit in hooks.before is the real brake on guessing.
+    customRules: {
+      "/sign-in/username": { window: 60, max: Number(process.env.AUTH_SIGNIN_PER_IP_PER_MIN || 30) },
+      "/change-password": { window: 60, max: 10 },
+    },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/username") return;
+      const username = String((ctx.body as { username?: unknown })?.username ?? "").toLowerCase().slice(0, 64);
+      try {
+        await rateLimit(`login:${username}`, 8, 300);
+      } catch {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Terlalu banyak percobaan masuk untuk akun ini. Coba lagi 5 menit lagi.",
+        });
+      }
+    }),
   },
   databaseHooks: {
-    user: {
+    session: {
       create: {
-        before: async (newUser) => {
-          if (allowedDomains.length === 0) return { data: newUser };
-          const domain = newUser.email.split("@")[1]?.toLowerCase();
-          if (!domain || !allowedDomains.includes(domain)) {
+        before: async (session) => {
+          const [row] = await db
+            .select({ deactivatedAt: schema.user.deactivatedAt })
+            .from(schema.user)
+            .where(eq(schema.user.id, session.userId));
+          if (!row || row.deactivatedAt) {
             throw new APIError("FORBIDDEN", {
-              message: "Email ini tidak diizinkan mendaftar.",
+              message: "Akun ini dinonaktifkan. Hubungi admin.",
             });
           }
-          return { data: newUser };
+          return { data: session };
         },
       },
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    username({
+      minUsernameLength: 3,
+      maxUsernameLength: 32,
+      usernameValidator: (u) => USERNAME_PATTERN.test(u),
+      immutableUsername: true,
+    }),
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

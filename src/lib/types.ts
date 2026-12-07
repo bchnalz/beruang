@@ -5,7 +5,7 @@ export type Role = "owner" | "admin" | "member";
 export interface UserLite {
   id: string;
   name: string;
-  email: string;
+  username: string | null;
   image: string | null;
 }
 
@@ -30,10 +30,14 @@ export interface FileDTO {
   sizeBytes: number;
   createdAt: string;
   uploadedBy: string;
+  /** The blob was deleted; only the name remains. */
+  deleted: boolean;
 }
 
 export interface MessageDTO {
   id: string;
+  /** Strictly increasing per database: order and paging cursor. */
+  seq: number;
   roomId: string;
   /** For "sticker", body holds the sticker id ("<pack>/<name>"). */
   kind: "text" | "file" | "system" | "sticker";
@@ -60,5 +64,9 @@ export interface SearchHit {
 
 export type RealtimeEvent =
   | { type: "message.created"; message: MessageDTO }
+  | { type: "message.updated"; message: MessageDTO }
+  | { type: "message.deleted"; roomId: string; messageId: string }
   | { type: "room.added"; roomId: string }
-  | { type: "room.updated"; roomId: string };
+  | { type: "room.updated"; roomId: string }
+  | { type: "room.removed"; roomId: string }
+  | { type: "session.ended" };

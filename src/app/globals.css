@@ -187,3 +187,8 @@ textarea {
   .splash-bear { animation: none; }
   .splash { animation-duration: 1ms; }
 }
+
+/* Seen this tab session already: skip the opening screen. */
+html[data-splash-seen] .splash {
+  display: none;
+}
