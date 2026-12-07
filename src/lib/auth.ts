@@ -68,6 +68,18 @@ export const auth = betterAuth({
     "/delete-user",
     "/update-user",
     "/set-password",
+    // No social sign-in, email verification or self-service deletion here.
+    "/sign-in/social",
+    "/link-social",
+    "/unlink-account",
+    "/get-access-token",
+    "/refresh-token",
+    "/account-info",
+    "/send-verification-email",
+    "/verify-email",
+    "/delete-user/callback",
+    "/update-session",
+    "/verify-password",
   ],
   user: {
     additionalFields: {

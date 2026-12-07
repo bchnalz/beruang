@@ -21,6 +21,26 @@ export const badRequest = (msg: string) => new HttpError(400, msg);
 export const tooMany = () =>
   new HttpError(429, "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.");
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * CSRF backstop on top of SameSite=Lax cookies: a browser always sends Origin
+ * on a POST/PUT/PATCH/DELETE, so one from another site is refused. Requests
+ * without Origin (server-to-server webhooks, cron) are not from a browser
+ * page and carry no session cookie to abuse.
+ */
+function crossSite(req: Request) {
+  if (SAFE_METHODS.has(req.method)) return false;
+  if (req.headers.get("sec-fetch-site") === "cross-site") return true;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== new URL(req.url).host;
+  } catch {
+    return true;
+  }
+}
+
 /** Wrap a route handler so thrown HttpErrors and zod errors become JSON. */
 export function route<Args extends unknown[]>(
   handler: (...args: Args) => Promise<Response>,
@@ -30,6 +50,10 @@ export function route<Args extends unknown[]>(
     // Outside the try so Next.js can handle its own prerender signal.
     await connection();
     try {
+      const req = args[0];
+      if (req instanceof Request && crossSite(req)) {
+        throw new HttpError(403, "Permintaan dari situs lain ditolak.");
+      }
       return await handler(...args);
     } catch (err) {
       if (err instanceof HttpError) {
