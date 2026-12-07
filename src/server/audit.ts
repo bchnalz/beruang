@@ -13,6 +13,7 @@ export type AuditAction =
   | "user.password_changed"
   | "room.delete"
   | "room.member_remove"
+  | "room.member_role"
   | "room.leave"
   | "file.download"
   | "file.forward"

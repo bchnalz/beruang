@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { scrubEvent } from "@/lib/sentry-scrub";
 
 // Error monitoring in the browser. Off unless NEXT_PUBLIC_SENTRY_DSN is set.
 Sentry.init({
@@ -8,6 +9,8 @@ Sentry.init({
   tracesSampleRate: 0,
   // Message text never leaves the browser in breadcrumbs.
   beforeBreadcrumb: (crumb) => (crumb.category === "ui.input" ? null : crumb),
+  // Query values (chat text, names, hashes) never leave in error messages.
+  beforeSend: scrubEvent,
   dataCollection: {
     userInfo: false,
     cookies: false,

@@ -69,3 +69,33 @@ test("removed members lose access to the room's files", async () => {
   expect((await member.api.get(`/api/rooms/${room}/files`)).status()).toBe(403);
   expect((await member.api.get(`/api/files/${fileId}/download`, { maxRedirects: 0 })).status()).toBe(403);
 });
+
+test("nobody can add a third person to a DM", async () => {
+  const a = await newUser("dma");
+  const b = await newUser("dmb");
+  const spy = await newUser("spy");
+  const { roomId } = await (await a.api.post("/api/direct", { data: { userId: b.id } })).json();
+  expect((await a.api.post(`/api/rooms/${roomId}/members`, { data: { userIds: [spy.id] } })).status()).toBe(400);
+  expect((await a.api.patch(`/api/rooms/${roomId}/members/${b.id}`, { data: { role: "member" } })).status()).toBe(400);
+  expect((await spy.api.get(`/api/rooms/${roomId}/messages`)).status()).toBe(403);
+});
+
+test("a room admin cannot make themselves owner or demote the owner", async () => {
+  const owner = await newUser("own");
+  const mod = await newUser("mod");
+  const room = await createRoom(owner.api, "Bangsal", true, [mod.id]);
+  expect((await owner.api.patch(`/api/rooms/${room}/members/${mod.id}`, { data: { role: "admin" } })).ok()).toBe(true);
+  expect((await mod.api.patch(`/api/rooms/${room}/members/${mod.id}`, { data: { role: "owner" } })).status()).toBe(403);
+  expect((await mod.api.patch(`/api/rooms/${room}/members/${owner.id}`, { data: { role: "member" } })).status()).toBe(403);
+  expect((await owner.api.patch(`/api/rooms/${room}/members/${mod.id}`, { data: { role: "owner" } })).ok()).toBe(true);
+});
+
+test("a write from another site is refused", async () => {
+  const u = await newUser("csrf");
+  const room = await createRoom(u.api, "Ruang");
+  const res = await u.api.post(`/api/rooms/${room}/messages`, {
+    data: { kind: "text", body: "halo" },
+    headers: { origin: "https://evil.example" },
+  });
+  expect(res.status()).toBe(403);
+});

@@ -818,6 +818,7 @@ const ACTION_LABEL: Record<string, string> = {
   "user.password_changed": "mengganti kata sandinya",
   "room.delete": "menghapus ruangan",
   "room.member_remove": "mengeluarkan",
+  "room.member_role": "mengubah peran anggota ruangan",
   "room.leave": "keluar dari ruangan",
   "file.download": "mengunduh",
   "storage.drive.connect": "menghubungkan Google Drive",
