@@ -11,9 +11,9 @@ export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME?.trim() || "Beruang";
 
 export const APP_TAGLINE = "Berkas Antar Ruangan: chat ruangan dan berbagi file untuk tim Anda.";
 
-/** Largest file a member may upload, in bytes. Override with MAX_UPLOAD_MB. */
+/** Largest file a member may upload, in bytes (default 15 MB). Bigger files go through a Google Drive link. Override with MAX_UPLOAD_MB. */
 export const MAX_UPLOAD_BYTES =
-  Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB || process.env.MAX_UPLOAD_MB || 500) * 1024 * 1024;
+  Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB || process.env.MAX_UPLOAD_MB || 15) * 1024 * 1024;
 
 /** Files older than this many days lose their blob (messages stay). 0 = keep forever. */
 export const FILE_RETENTION_DAYS = Number(process.env.FILE_RETENTION_DAYS || 0);

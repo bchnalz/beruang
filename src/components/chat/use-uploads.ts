@@ -28,6 +28,8 @@ export function useUploads(opts: {
   meId: string;
   onSent: (m: MessageDTO) => void;
   onError: (text: string) => void;
+  /** Files over the limit; without it they only raise onError. */
+  onTooLarge?: (roomId: string, files: File[]) => void;
 }) {
   const [items, setItems] = useState<UploadItem[]>([]);
   // What a retry needs: the File itself and the caption.
@@ -81,11 +83,14 @@ export function useUploads(opts: {
 
   const start = useCallback(
     (roomId: string, fileList: File[], caption = "") => {
+      const tooLarge = fileList.filter((f) => f.size > MAX_UPLOAD_BYTES);
+      if (tooLarge.length) {
+        const { onTooLarge, onError } = optsRef.current;
+        if (onTooLarge) onTooLarge(roomId, tooLarge);
+        else tooLarge.forEach((f) => onError(`${f.name} lebih dari ${formatBytes(MAX_UPLOAD_BYTES)}.`));
+      }
       for (const file of fileList) {
-        if (file.size > MAX_UPLOAD_BYTES) {
-          optsRef.current.onError(`${file.name} lebih dari ${formatBytes(MAX_UPLOAD_BYTES)}.`);
-          continue;
-        }
+        if (file.size > MAX_UPLOAD_BYTES) continue;
         const key = crypto.randomUUID();
         const abort = new AbortController();
         const cap = fileList.length === 1 ? caption : "";
