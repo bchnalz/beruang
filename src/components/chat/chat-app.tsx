@@ -163,11 +163,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       // With push on, the service worker shows the notification (also when this tab is closed).
       if (pushRef.current === "on") return;
       if ("Notification" in window && Notification.permission === "granted") {
-        const body = msg.file
-          ? `Mengirim file: ${msg.file.name}`
-          : msg.kind === "sticker"
-            ? "Mengirim stiker"
-            : msg.body.slice(0, 140);
+        // Same rule as push: no message text or file name on screen.
+        const body = msg.file ? "Mengirim file" : msg.kind === "sticker" ? "Mengirim stiker" : "Pesan baru";
         const n = new Notification(room?.isDirect ? msg.sender.name : `${msg.sender.name} di ${room?.name ?? appName}`, {
           body,
           tag: msg.roomId,

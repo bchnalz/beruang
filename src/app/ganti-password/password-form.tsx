@@ -55,8 +55,8 @@ export function PasswordForm({ forced, name }: { forced: boolean; name: string }
           name="next"
           type="password"
           autoComplete="new-password"
-          minLength={8}
-          hint="Minimal 8 karakter. Jangan pakai ulang kata sandi lain."
+          minLength={10}
+          hint="Minimal 10 karakter, tidak memuat username, dan bukan sandi umum seperti bismillah123."
           required
         />
         <Field label="Ulangi kata sandi baru" name="confirm" type="password" autoComplete="new-password" required />
