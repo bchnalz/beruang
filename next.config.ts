@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+        ],
+      },
+      {
+        // File downloads set their own CSP (Chrome's PDF viewer will not run
+        // under object-src 'none'); see /api/files/[fileId]/download.
+        source: "/((?!api/files/).*)",
+        headers: [
           {
             key: "Content-Security-Policy",
             // Script/style stay flexible for Next.js; the rest is locked down.

@@ -18,7 +18,9 @@ export type AuditAction =
   | "file.forward"
   | "file.delete"
   | "message.delete"
-  | "message.edit";
+  | "message.edit"
+  | "storage.drive.connect"
+  | "storage.drive.disconnect";
 
 /** Record an action. Never fails the request it belongs to. */
 export async function audit(
