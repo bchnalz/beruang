@@ -2,9 +2,11 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { del } from "@vercel/blob";
 import { db } from "@/db";
-import { files, messages, roomMembers, rooms, user } from "@/db/schema";
+import { files, messageReactions, messages, roomMembers, rooms, user } from "@/db/schema";
 import type { MessageDTO } from "@/lib/types";
-import { getMessageById, getMessagesByIds } from "./queries";
+import { getMessageById, getMessagesByIds, reactionsFor } from "./queries";
+import { notifyNewMessages } from "./push";
+import { REACTION_EMOJI } from "@/lib/reactions";
 import { publishToRoom, publishToUser } from "./realtime";
 import { badRequest, forbidden, notFound } from "./http";
 import { memberRoomIds } from "./access";
@@ -181,17 +183,53 @@ async function insertMessages(values: (typeof messages.$inferInsert)[]): Promise
   });
   const dtos = await getMessagesByIds(inserted.map((r) => r.id));
   await Promise.all(dtos.map((m) => publishToRoom(m.roomId, { type: "message.created", message: m })));
+  notifyNewMessages(dtos);
   return dtos;
 }
 
 const insertMessage = async (values: typeof messages.$inferInsert) => (await insertMessages([values]))[0];
 
-export function postTextMessage(roomId: string, senderId: string, body: string) {
-  return insertMessage({ roomId, senderId, kind: "text", body });
+/** A reply must point at a message in the same room. */
+async function checkReply(roomId: string, replyToId?: string | null) {
+  if (!replyToId) return null;
+  const [m] = await db
+    .select({ roomId: messages.roomId })
+    .from(messages)
+    .where(eq(messages.id, replyToId));
+  if (!m || m.roomId !== roomId) throw badRequest("Pesan yang dibalas tidak ditemukan di ruangan ini.");
+  return replyToId;
 }
 
-export function postStickerMessage(roomId: string, senderId: string, stickerId: string) {
-  return insertMessage({ roomId, senderId, kind: "sticker", body: stickerId });
+export async function postTextMessage(roomId: string, senderId: string, body: string, replyToId?: string | null) {
+  return insertMessage({ roomId, senderId, kind: "text", body, replyToId: await checkReply(roomId, replyToId) });
+}
+
+export async function postStickerMessage(roomId: string, senderId: string, stickerId: string, replyToId?: string | null) {
+  return insertMessage({ roomId, senderId, kind: "sticker", body: stickerId, replyToId: await checkReply(roomId, replyToId) });
+}
+
+
+/** Add the reaction, or take it away if the person already gave it. */
+export async function toggleReaction(messageId: string, userId: string, emoji: string) {
+  if (!(REACTION_EMOJI as readonly string[]).includes(emoji)) throw badRequest("Reaksi tidak dikenal.");
+  const [m] = await db.select({ roomId: messages.roomId }).from(messages).where(eq(messages.id, messageId));
+  if (!m) throw notFound("Pesan tidak ditemukan.");
+  const removed = await db
+    .delete(messageReactions)
+    .where(
+      and(
+        eq(messageReactions.messageId, messageId),
+        eq(messageReactions.userId, userId),
+        eq(messageReactions.emoji, emoji),
+      ),
+    )
+    .returning({ emoji: messageReactions.emoji });
+  if (!removed.length) {
+    await db.insert(messageReactions).values({ messageId, userId, emoji }).onConflictDoNothing();
+  }
+  const reactions = (await reactionsFor([messageId])).get(messageId) ?? [];
+  await publishToRoom(m.roomId, { type: "message.reactions", roomId: m.roomId, messageId, reactions });
+  return { roomId: m.roomId, reactions };
 }
 
 export function postSystemMessage(roomId: string, senderId: string, body: string) {
@@ -204,7 +242,9 @@ export async function postFileMessage(input: {
   caption: string;
   blob: { url: string; pathname: string; contentType: string; size: number };
   name: string;
+  replyToId?: string | null;
 }) {
+  const replyToId = await checkReply(input.roomId, input.replyToId);
   const [file] = await db
     .insert(files)
     .values({
@@ -224,6 +264,7 @@ export async function postFileMessage(input: {
     kind: "file",
     body: input.caption,
     fileId: file.id,
+    replyToId,
   });
 }
 

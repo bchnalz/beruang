@@ -2,9 +2,10 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { CornerUpRight, Pencil, Trash2 } from "lucide-react";
+import { CornerUpRight, Pencil, Reply, SmilePlus, Trash2 } from "lucide-react";
 import { useChat } from "./context";
 import { useToast } from "@/components/ui/toasts";
+import { REACTION_EMOJI } from "@/lib/reactions";
 import { formatTime } from "@/lib/format";
 import type { MessageDTO } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
@@ -45,10 +46,14 @@ function RichText({ text }: { text: string }) {
 
 const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+
+const toolBtn = "grid size-7 place-items-center rounded-md text-ink-2 hover:bg-wash hover:text-ink";
+
 function MessageActions({ m, onEdit }: { m: MessageDTO; onEdit: () => void }) {
-  const { me, isAdmin, activeRoom, deleteMessage } = useChat();
+  const { me, isAdmin, activeRoom, deleteMessage, setReplyingTo, toggleReaction } = useChat();
   const toast = useToast();
   const [armed, setArmed] = useState(false);
+  const [picking, setPicking] = useState(false);
   useEffect(() => {
     if (!armed) return;
     const t = setTimeout(() => setArmed(false), 3000);
@@ -58,10 +63,40 @@ function MessageActions({ m, onEdit }: { m: MessageDTO; onEdit: () => void }) {
   const mine = m.sender.id === me.id;
   const canEdit = mine && (m.kind === "text" || m.kind === "file") && now - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS;
   const canDelete = mine || isAdmin || (activeRoom?.role !== "member" && !activeRoom?.isDirect);
-  if (!canEdit && !canDelete) return null;
   return (
-    <div className="absolute -top-3 right-3 hidden items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5 shadow-[0_2px_8px_-4px_rgba(45,36,54,0.25)] group-focus-within:flex group-hover:flex">
-      {canEdit && (
+    <div
+      className={`absolute -top-3 right-3 z-[2] items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5 shadow-[0_2px_8px_-4px_rgba(45,36,54,0.25)] group-focus-within:flex group-hover:flex ${picking ? "flex" : "hidden"}`}
+      onMouseLeave={() => setPicking(false)}
+    >
+      {picking ? (
+        REACTION_EMOJI.map((e) => (
+          <button
+            key={e}
+            onClick={async () => {
+              setPicking(false);
+              try {
+                await toggleReaction(m, e);
+              } catch (err) {
+                toast("error", err instanceof Error ? err.message : "Gagal memberi reaksi.");
+              }
+            }}
+            aria-label={`Reaksi ${e}`}
+            className="grid size-7 place-items-center rounded-md text-[16px] transition-transform hover:scale-125 hover:bg-wash"
+          >
+            {e}
+          </button>
+        ))
+      ) : (
+        <>
+          <button onClick={() => setPicking(true)} aria-label="Beri reaksi" title="Reaksi" className={toolBtn}>
+            <SmilePlus className="size-3.5" />
+          </button>
+          <button onClick={() => setReplyingTo(m.roomId, m)} aria-label="Balas pesan" title="Balas" className={toolBtn}>
+            <Reply className="size-3.5" />
+          </button>
+        </>
+      )}
+      {!picking && canEdit && (
         <button
           onClick={onEdit}
           aria-label={m.kind === "file" ? "Edit keterangan" : "Edit pesan"}
@@ -71,7 +106,7 @@ function MessageActions({ m, onEdit }: { m: MessageDTO; onEdit: () => void }) {
           <Pencil className="size-3.5" />
         </button>
       )}
-      {canDelete && (
+      {!picking && canDelete && (
         <button
           onClick={async () => {
             if (!armed) return setArmed(true);
@@ -162,6 +197,64 @@ function StickerView({ id, animate }: { id: string; animate: boolean }) {
   );
 }
 
+function ReplyQuote({ reply }: { reply: NonNullable<MessageDTO["replyTo"]> }) {
+  const toast = useToast();
+  const text =
+    reply.kind === "sticker"
+      ? "Stiker"
+      : reply.fileName
+        ? reply.body
+          ? `${reply.fileName} · ${reply.body}`
+          : reply.fileName
+        : reply.body;
+  return (
+    <button
+      onClick={() => {
+        const el = document.getElementById(`msg-${reply.id}`);
+        if (!el) return toast("ok", "Pesan aslinya ada di riwayat yang lebih lama. Gulir ke atas untuk memuatnya.");
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 1200);
+      }}
+      className="mt-1 flex max-w-[560px] items-baseline gap-1.5 rounded-md border-l-2 border-amethyst bg-wash/70 px-2 py-1 text-left text-[13px] hover:bg-wash"
+    >
+      <span className="shrink-0 font-medium text-ink">{reply.sender.name}</span>
+      <span className="truncate text-ink-2">{text}</span>
+    </button>
+  );
+}
+
+function Reactions({ m }: { m: MessageDTO }) {
+  const { me, toggleReaction } = useChat();
+  const toast = useToast();
+  if (!m.reactions.length) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {m.reactions.map((r) => {
+        const mine = r.users.some((u) => u.id === me.id);
+        const names = r.users.map((u) => (u.id === me.id ? "Anda" : u.name)).join(", ");
+        return (
+          <button
+            key={r.emoji}
+            onClick={() =>
+              toggleReaction(m, r.emoji).catch((err) =>
+                toast("error", err instanceof Error ? err.message : "Gagal memberi reaksi."),
+              )
+            }
+            aria-pressed={mine}
+            aria-label={`${r.emoji} ${r.users.length}: ${names}`}
+            title={names}
+            className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-paper px-2 text-[13px] transition-colors hover:border-line-strong aria-pressed:border-amethyst aria-pressed:bg-lavender/45"
+          >
+            <span>{r.emoji}</span>
+            <span className="tabular text-[12px] font-medium text-ink-2">{r.users.length}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export const MessageItem = memo(function MessageItem({
   message: m,
   grouped,
@@ -187,6 +280,7 @@ export const MessageItem = memo(function MessageItem({
       initial={animate ? { opacity: 0, y: 6 } : false}
       animate={{ opacity: pending ? 0.6 : 1, y: 0 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      id={pending ? undefined : `msg-${m.id}`}
       className={`group relative flex gap-3 rounded-lg px-3 py-0.5 transition-colors hover:bg-paper/70 ${grouped ? "" : "mt-3"}`}
     >
       {!pending && !editing && <MessageActions m={m} onEdit={() => setEditing(true)} />}
@@ -212,6 +306,7 @@ export const MessageItem = memo(function MessageItem({
             Diteruskan dari <span className="font-medium">{m.forwardedFrom.name}</span>
           </p>
         )}
+        {m.replyTo && <ReplyQuote reply={m.replyTo} />}
         {m.kind === "sticker" ? (
           <StickerView id={m.body} animate={animate} />
         ) : editing ? (
@@ -225,6 +320,7 @@ export const MessageItem = memo(function MessageItem({
           )
         )}
         {m.file && <FileCard file={m.file} roomId={m.roomId} />}
+        <Reactions m={m} />
       </div>
     </motion.div>
   );

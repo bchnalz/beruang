@@ -8,14 +8,44 @@ function toneFor(id: string) {
   return tones[Math.abs(h) % tones.length];
 }
 
-export function Avatar({ id, name, size = 32 }: { id: string; name: string; size?: number }) {
+export type PresenceState = "online" | "idle" | "offline";
+
+export const PRESENCE_LABEL: Record<PresenceState, string> = {
+  online: "Online",
+  idle: "Tidak aktif sebentar",
+  offline: "Offline",
+};
+
+/** Initials avatar; with `presence`, a status dot in the corner (online green, idle hollow amber). */
+export function Avatar({
+  id,
+  name,
+  size = 32,
+  presence,
+}: {
+  id: string;
+  name: string;
+  size?: number;
+  presence?: PresenceState | null;
+}) {
+  const dot = Math.max(8, Math.round(size * 0.32));
   return (
-    <span
-      aria-hidden
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
-      className={`grid shrink-0 place-items-center rounded-full font-semibold ${toneFor(id)}`}
-    >
-      {initials(name) || "?"}
+    <span aria-hidden className="relative inline-grid shrink-0" style={{ width: size, height: size }}>
+      <span
+        style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
+        className={`grid place-items-center rounded-full font-semibold ${toneFor(id)}`}
+      >
+        {initials(name) || "?"}
+      </span>
+      {presence && presence !== "offline" && (
+        <span
+          title={PRESENCE_LABEL[presence]}
+          style={{ width: dot, height: dot }}
+          className={`absolute -bottom-px -right-px rounded-full ring-2 ring-paper ${
+            presence === "online" ? "bg-[#3f9a6b]" : "border-2 border-[#c98a2b] bg-paper"
+          }`}
+        />
+      )}
     </span>
   );
 }

@@ -24,7 +24,7 @@ export function MembersDialog({ room, open, onClose }: { room: RoomSummary; open
 
 function MembersBody({ room }: { room: RoomSummary }) {
   const toast = useToast();
-  const { me, isAdmin, leaveRoom, reloadRooms } = useChat();
+  const { me, isAdmin, leaveRoom, reloadRooms, presenceOf, statusOf } = useChat();
   const canManage = room.role !== "member" || isAdmin;
   const [armed, setArmed] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
@@ -134,10 +134,12 @@ function MembersBody({ room }: { room: RoomSummary }) {
                 [0, 1, 2].map((i) => <li key={i} className="my-1 h-10 animate-pulse rounded-lg bg-wash" />)}
               {members?.map((m) => (
                 <li key={m.id} className="flex h-11 items-center gap-2.5 px-1">
-                  <Avatar id={m.id} name={m.name} size={26} />
+                  <Avatar id={m.id} name={m.name} size={26} presence={presenceOf(m.id)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-medium text-ink">{m.name}</span>
-                    {m.username && <span className="block truncate text-[12px] text-ink-2">@{m.username}</span>}
+                    <span className="block truncate text-[12px] text-ink-2">
+                      {[m.username && `@${m.username}`, statusOf(m)].filter(Boolean).join(" · ")}
+                    </span>
                   </span>
                   {canManage && m.id !== me.id && m.role !== "owner" ? (
                     <>

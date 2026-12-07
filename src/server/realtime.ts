@@ -1,7 +1,7 @@
 import "server-only";
 import Ably from "ably";
 import type { RealtimeEvent } from "@/lib/types";
-import { REALTIME_EVENT, roomChannel, userChannel } from "@/lib/realtime/channels";
+import { PRESENCE_CHANNEL, REALTIME_EVENT, roomChannel, userChannel } from "@/lib/realtime/channels";
 
 /**
  * The only place that talks to the realtime provider. Swap Ably for Vercel
@@ -45,8 +45,9 @@ export async function createTokenRequest(userId: string, roomIds: string[]) {
   if (!c) return null;
   const capability: Record<string, Ably.capabilityOp[]> = {
     [userChannel(userId)]: ["subscribe"],
+    [PRESENCE_CHANNEL]: ["presence", "subscribe"],
   };
-  for (const id of roomIds) capability[roomChannel(id)] = ["subscribe", "presence"];
+  for (const id of roomIds) capability[roomChannel(id)] = ["subscribe"];
   return c.auth.createTokenRequest({
     clientId: userId,
     capability: JSON.stringify(capability),

@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { api } from "@/lib/api";
 import type { UserLite } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
+import { useChat } from "./context";
 
 export function useDirectory(open: boolean) {
   const [users, setUsers] = useState<UserLite[] | null>(null);
@@ -31,6 +32,7 @@ export function UserPicker({
   single?: boolean;
 }) {
   const [q, setQ] = useState("");
+  const { presenceOf, statusOf } = useChat();
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
     return (users ?? []).filter(
@@ -68,10 +70,12 @@ export function UserPicker({
                   on ? "bg-lavender/45" : "hover:bg-wash"
                 }`}
               >
-                <Avatar id={u.id} name={u.name} size={26} />
+                <Avatar id={u.id} name={u.name} size={26} presence={presenceOf(u.id)} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-medium text-ink">{u.name}</span>
-                  {u.username && <span className="block truncate text-[12px] text-ink-2">@{u.username}</span>}
+                  <span className="block truncate text-[12px] text-ink-2">
+                    {[u.username && `@${u.username}`, statusOf(u)].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
                 {!single && on && <Check className="size-4 text-amethyst-strong" />}
               </button>

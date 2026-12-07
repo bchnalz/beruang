@@ -14,10 +14,12 @@
     "stickers": "node scripts/build-stickers.mjs",
     "prebuild": "node scripts/build-stickers.mjs",
     "admin:create": "node scripts/create-admin.mjs",
+    "push:keys": "web-push generate-vapid-keys",
     "test": "playwright test"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
+    "@sentry/nextjs": "^11.23.0",
     "@vercel/blob": "^2.9.0",
     "ably": "^2.30.0",
     "better-auth": "^1.7.29",
@@ -29,6 +31,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "web-push": "^3.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -38,6 +41,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",

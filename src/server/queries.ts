@@ -1,9 +1,11 @@
 import "server-only";
 import { aliasedTable, and, desc, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { files, messages, roomMembers, rooms, user } from "@/db/schema";
+import { files, messageReactions, messages, roomMembers, rooms, user } from "@/db/schema";
 import type {
   MessageDTO,
+  Reaction,
+  ReplyPreview,
   RoomFileDTO,
   RoomSummary,
   SearchHit,
@@ -16,6 +18,7 @@ const userLite = {
   name: user.name,
   username: user.username,
   image: user.image,
+  statusText: user.statusText,
 };
 
 export async function listRoomsForUser(userId: string): Promise<RoomSummary[]> {
@@ -27,7 +30,7 @@ export async function listRoomsForUser(userId: string): Promise<RoomSummary[]> {
   )`;
 
   const rows = await db
-    .select({ room: rooms, role: roomMembers.role, unread })
+    .select({ room: rooms, role: roomMembers.role, notify: roomMembers.notify, unread })
     .from(roomMembers)
     .innerJoin(rooms, eq(rooms.id, roomMembers.roomId))
     .where(eq(roomMembers.userId, userId))
@@ -50,7 +53,7 @@ export async function listRoomsForUser(userId: string): Promise<RoomSummary[]> {
     for (const { roomId, ...p } of peerRows) peers.set(roomId, p);
   }
 
-  return rows.map(({ room, role, unread }) => {
+  return rows.map(({ room, role, notify, unread }) => {
     const peer = peers.get(room.id) ?? null;
     return {
       id: room.id,
@@ -61,6 +64,7 @@ export async function listRoomsForUser(userId: string): Promise<RoomSummary[]> {
       isDirect: room.isDirect,
       role,
       unread,
+      notify,
       lastMessageAt: room.lastMessageAt.toISOString(),
       peer,
     };
@@ -85,7 +89,7 @@ function messageQuery() {
 
 type MessageRow = Awaited<ReturnType<ReturnType<typeof messageQuery>["execute"]>>[number];
 
-export function toMessageDTO(row: MessageRow): MessageDTO {
+function toMessageDTO(row: MessageRow): MessageDTO {
   const { message: m, sender, file, forwardedRoom: fr } = row;
   return {
     id: m.id,
@@ -108,7 +112,63 @@ export function toMessageDTO(row: MessageRow): MessageDTO {
         }
       : null,
     forwardedFrom: fr?.id ? { id: fr.id, name: fr.name } : null,
+    replyTo: null,
+    reactions: [],
   };
+}
+
+/** Reactions of many messages, grouped by emoji in the order first used. */
+export async function reactionsFor(messageIds: string[]) {
+  const out = new Map<string, Reaction[]>();
+  if (!messageIds.length) return out;
+  const rows = await db
+    .select({ messageId: messageReactions.messageId, emoji: messageReactions.emoji, id: user.id, name: user.name })
+    .from(messageReactions)
+    .innerJoin(user, eq(user.id, messageReactions.userId))
+    .where(inArray(messageReactions.messageId, messageIds))
+    .orderBy(messageReactions.createdAt);
+  for (const r of rows) {
+    const list = out.get(r.messageId) ?? [];
+    let entry = list.find((x) => x.emoji === r.emoji);
+    if (!entry) list.push((entry = { emoji: r.emoji, users: [] }));
+    entry.users.push({ id: r.id, name: r.name });
+    out.set(r.messageId, list);
+  }
+  return out;
+}
+
+async function replyPreviews(ids: string[]) {
+  const out = new Map<string, ReplyPreview>();
+  if (!ids.length) return out;
+  const rows = await db
+    .select({ m: messages, senderName: user.name, fileName: files.name })
+    .from(messages)
+    .innerJoin(user, eq(user.id, messages.senderId))
+    .leftJoin(files, eq(files.id, messages.fileId))
+    .where(inArray(messages.id, ids));
+  for (const { m, senderName, fileName } of rows) {
+    out.set(m.id, {
+      id: m.id,
+      sender: { id: m.senderId, name: senderName },
+      kind: m.kind,
+      body: m.body.slice(0, 160),
+      fileName: fileName ?? null,
+    });
+  }
+  return out;
+}
+
+/** Rows to DTOs, with their reactions and reply previews (two extra queries in total). */
+async function hydrate(rows: MessageRow[]): Promise<MessageDTO[]> {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.message.id);
+  const replyIds = [...new Set(rows.map((r) => r.message.replyToId).filter((x): x is string => Boolean(x)))];
+  const [reactions, replies] = await Promise.all([reactionsFor(ids), replyPreviews(replyIds)]);
+  return rows.map((r) => ({
+    ...toMessageDTO(r),
+    reactions: reactions.get(r.message.id) ?? [],
+    replyTo: r.message.replyToId ? (replies.get(r.message.replyToId) ?? null) : null,
+  }));
 }
 
 /**
@@ -126,24 +186,24 @@ export async function getMessages(
   if (opts.after !== undefined) {
     conds.push(gt(messages.seq, opts.after));
     const rows = await messageQuery().where(and(...conds)).orderBy(messages.seq).limit(limit);
-    return rows.map(toMessageDTO);
+    return hydrate(rows);
   }
   const rows = await messageQuery()
     .where(and(...conds))
     .orderBy(desc(messages.seq))
     .limit(limit);
-  return rows.reverse().map(toMessageDTO);
+  return hydrate(rows.reverse());
 }
 
 export async function getMessageById(id: string) {
   const [row] = await messageQuery().where(eq(messages.id, id)).limit(1);
-  return row ? toMessageDTO(row) : null;
+  return row ? (await hydrate([row]))[0] : null;
 }
 
 export async function getMessagesByIds(ids: string[]) {
   if (!ids.length) return [];
   const rows = await messageQuery().where(inArray(messages.id, ids)).orderBy(messages.seq);
-  return rows.map(toMessageDTO);
+  return hydrate(rows);
 }
 
 export async function listRoomFiles(roomId: string): Promise<RoomFileDTO[]> {
@@ -198,9 +258,10 @@ export async function searchMessages(
         .where(inArray(rooms.id, [...new Set(rows.map((r) => r.message.roomId))]))
     ).map((r) => [r.id, r.isDirect ? "Pesan langsung" : r.name]),
   );
-  return rows.map((r) => ({
-    message: toMessageDTO(r),
-    roomName: names.get(r.message.roomId) ?? "",
+  const dtos = await hydrate(rows as unknown as MessageRow[]);
+  return dtos.map((message) => ({
+    message,
+    roomName: names.get(message.roomId) ?? "",
   }));
 }
 

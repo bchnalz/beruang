@@ -1,5 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { z } from "zod";
+import * as Sentry from "@sentry/nextjs";
 
 export class HttpError extends Error {
   constructor(
@@ -44,6 +45,7 @@ export function route<Args extends unknown[]>(
         );
       }
       console.error(err);
+      Sentry.captureException(err);
       return NextResponse.json(
         { error: "Terjadi kesalahan di server. Coba lagi sebentar." },
         { status: 500 },
