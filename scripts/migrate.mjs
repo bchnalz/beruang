@@ -9,10 +9,11 @@ import { existsSync } from "node:fs";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { cleanDbUrl, describeDbUrl } from "./db-url.mjs";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
-const pooled = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+const pooled = cleanDbUrl(process.env.DATABASE_URL_UNPOOLED) || cleanDbUrl(process.env.DATABASE_URL);
 if (!pooled) {
   console.log("[migrate] DATABASE_URL belum diatur, migrasi dilewati.");
   process.exit(0);
@@ -36,7 +37,8 @@ try {
   console.log("[migrate] Database sudah versi terbaru.");
 } catch (err) {
   console.error("[migrate] Gagal menjalankan migrasi:", err instanceof Error ? err.message : err);
-  console.error("[migrate] Cek DATABASE_URL (salin connection string dari dashboard Neon).");
+  console.error(`[migrate] Tujuan: ${describeDbUrl(url)} (dari ${process.env.DATABASE_URL_UNPOOLED ? "DATABASE_URL_UNPOOLED" : "DATABASE_URL"}).`);
+  console.error("[migrate] Isi DATABASE_URL dengan connection string Neon yang diawali postgresql://");
   process.exitCode = 1;
 } finally {
   await client.end().catch(() => {});

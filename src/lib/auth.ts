@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { cleanDbUrl } from "@/db/url";
 import { USERNAME_PATTERN } from "@/lib/usernames";
 import { rateLimit } from "@/server/rate-limit";
 
@@ -18,7 +19,7 @@ import { rateLimit } from "@/server/rate-limit";
 function authSecret() {
   const own = process.env.BETTER_AUTH_SECRET || process.env.AUTH_SECRET;
   if (own) return own;
-  const db = process.env.DATABASE_URL;
+  const db = cleanDbUrl(process.env.DATABASE_URL);
   if (!db) return undefined;
   return createHash("sha256").update(`beruang-auth:${db}`).digest("base64url");
 }

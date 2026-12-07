@@ -9,6 +9,7 @@ import { existsSync } from "node:fs";
 import { randomUUID, getRandomValues } from "node:crypto";
 import pg from "pg";
 import { hashPassword } from "better-auth/crypto";
+import { cleanDbUrl } from "./db-url.mjs";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
@@ -24,7 +25,7 @@ const chars = [...getRandomValues(new Uint32Array(12))].map((b) => alphabet[b % 
 const password = `${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}-${chars.slice(8).join("")}`;
 const hash = await hashPassword(password);
 
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
+const client = new pg.Client({ connectionString: cleanDbUrl(process.env.DATABASE_URL_UNPOOLED) || cleanDbUrl(process.env.DATABASE_URL) });
 await client.connect();
 try {
   await client.query("begin");

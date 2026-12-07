@@ -3,8 +3,9 @@ import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
 import { Pool as PgPool } from "pg";
 import * as schema from "./schema";
+import { cleanDbUrl } from "./url";
 
-const connectionString = process.env.DATABASE_URL ?? "";
+const connectionString = cleanDbUrl(process.env.DATABASE_URL);
 
 if (!connectionString && process.env.NEXT_PHASE !== "phase-production-build") {
   console.warn("DATABASE_URL belum diatur. Salin .env.example ke .env.local dan isi koneksi Neon.");
