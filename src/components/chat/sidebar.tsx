@@ -27,7 +27,7 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
   const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 
   return (
-    <aside className="flex w-[264px] shrink-0 flex-col border-r border-line bg-wash">
+    <aside className="surface-plum flex w-[264px] shrink-0 flex-col">
       <div className="flex h-14 items-center justify-between px-4">
         <span className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] text-ink">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -48,11 +48,11 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
       <div className="px-3 pb-2">
         <button
           onClick={openPalette}
-          className="flex h-8 w-full items-center gap-2 rounded-lg border border-line bg-paper/70 px-2.5 text-[13px] text-ink-3 transition-colors hover:border-line-strong hover:text-ink-2"
+          className="flex h-8 w-full items-center gap-2 rounded-lg bg-paper px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-line-strong hover:text-ink"
         >
           <Search className="size-3.5" aria-hidden />
           <span className="flex-1 text-left">Cari ruangan, pesan, file</span>
-          <kbd className="rounded border border-line px-1 font-sans text-[11px]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+          <kbd className="rounded border border-line-strong px-1 font-sans text-[11px] text-ink-3">{isMac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       </div>
 
@@ -70,11 +70,11 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
         </Section>
       </nav>
 
-      <div className="flex items-center gap-1.5 border-t border-line px-2 py-2">
+      <div className="flex items-center gap-1.5 border-t border-line bg-[#3a2e45] px-2 py-2">
         <button
           onClick={() => setStatusOpen(true)}
           title="Atur status, jangan ganggu, dan notifikasi"
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-paper/70"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-paper"
         >
           <Avatar id={me.id} name={me.name} size={30} presence={presenceOf(me.id) ?? undefined} />
           <span className="min-w-0 flex-1">
@@ -128,7 +128,7 @@ function Section(props: {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between px-2">
-        <h3 className="text-[12px] font-semibold text-ink-2">{props.title}</h3>
+        <h3 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-lavender">{props.title}</h3>
         <button
           onClick={props.onAdd}
           aria-label={props.addLabel}
@@ -177,21 +177,21 @@ function RoomItem({ room }: { room: RoomSummary }) {
         aria-current={active ? "page" : undefined}
         className={`group relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[14px] transition-colors duration-150 ${
           dragOver
-            ? "bg-dust text-ink ring-2 ring-amethyst/60"
+            ? "bg-dust text-night ring-2 ring-apricot"
             : active
-              ? "bg-paper font-medium text-ink shadow-[0_1px_2px_rgba(45,36,54,0.06)]"
+              ? "bg-lavender font-semibold text-night shadow-[0_1px_3px_rgba(20,12,28,0.35)]"
               : room.unread
-                ? "font-semibold text-ink hover:bg-paper/60"
-                : "text-ink-2 hover:bg-paper/60 hover:text-ink"
+                ? "font-semibold text-ink hover:bg-paper"
+                : "text-ink-2 hover:bg-paper hover:text-ink"
         }`}
       >
         {room.isDirect && room.peer ? (
           <Avatar id={room.peer.id} name={room.peer.name} size={20} presence={presenceOf(room.peer.id)} />
         ) : (
-          <Icon className={`size-4 shrink-0 ${active ? "text-amethyst" : "text-ink-3"}`} aria-hidden />
+          <Icon className={`size-4 shrink-0 ${active ? "text-amethyst-strong" : "text-ink-3"}`} aria-hidden />
         )}
         <span className="flex-1 truncate">{room.name}</span>
-        {muted && <BellOff className="size-3 shrink-0 text-ink-3" aria-label="Dibisukan" />}
+        {muted && <BellOff className={`size-3 shrink-0 ${active ? "text-night/60" : "text-ink-3"}`} aria-label="Dibisukan" />}
         <AnimatePresence>
           {room.unread > 0 && !active && (
             <motion.span
@@ -201,7 +201,7 @@ function RoomItem({ room }: { room: RoomSummary }) {
               exit={{ scale: 0.6, opacity: 0, transition: { duration: 0.1 } }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className={`tabular min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 ${
-                muted ? "bg-line text-ink-2" : "bg-apricot text-apricot-ink"
+                muted ? "bg-line-strong text-ink-2" : "bg-apricot text-apricot-ink"
               }`}
               aria-label={`${room.unread} pesan belum dibaca`}
             >

@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/toasts";
 import { REACTION_EMOJI } from "@/lib/reactions";
 import { formatTime } from "@/lib/format";
 import type { MessageDTO } from "@/lib/types";
-import { Avatar } from "@/components/ui/avatar";
+import { Avatar, nameTone } from "@/components/ui/avatar";
 import { FileCard } from "./file-card";
 import { getSticker } from "@/config/stickers";
 
@@ -33,7 +33,7 @@ function RichText({ text }: { text: string }) {
           );
         }
         return i % 2 === 1 && p.startsWith("@") ? (
-          <span key={i} className="rounded bg-lavender/55 px-0.5 font-medium text-ink">
+          <span key={i} className="rounded bg-apricot/45 px-0.5 font-medium text-ink">
             {p}
           </span>
         ) : (
@@ -49,8 +49,8 @@ const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const toolBtn = "grid size-7 place-items-center rounded-md text-ink-2 hover:bg-wash hover:text-ink";
 
-function MessageActions({ m, onEdit }: { m: MessageDTO; onEdit: () => void }) {
-  const { me, isAdmin, activeRoom, deleteMessage, setReplyingTo, toggleReaction } = useChat();
+function MessageActions({ m, onEdit, mine }: { m: MessageDTO; onEdit: () => void; mine: boolean }) {
+  const { isAdmin, activeRoom, deleteMessage, setReplyingTo, toggleReaction } = useChat();
   const toast = useToast();
   const [armed, setArmed] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -60,12 +60,11 @@ function MessageActions({ m, onEdit }: { m: MessageDTO; onEdit: () => void }) {
     return () => clearTimeout(t);
   }, [armed]);
   const [now] = useState(() => Date.now());
-  const mine = m.sender.id === me.id;
   const canEdit = mine && (m.kind === "text" || m.kind === "file") && now - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS;
   const canDelete = mine || isAdmin || (activeRoom?.role !== "member" && !activeRoom?.isDirect);
   return (
     <div
-      className={`absolute -top-3 right-3 z-[2] items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5 shadow-[0_2px_8px_-4px_rgba(45,36,54,0.25)] group-focus-within:flex group-hover:flex ${picking ? "flex" : "hidden"}`}
+      className={`absolute -top-4 ${mine ? "right-full mr-1" : "left-full ml-1"} z-[2] items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5 shadow-[0_2px_8px_-4px_rgba(45,36,54,0.25)] group-focus-within:flex group-hover:flex ${picking ? "flex" : "hidden"}`}
       onMouseLeave={() => setPicking(false)}
     >
       {picking ? (
@@ -216,7 +215,7 @@ function ReplyQuote({ reply }: { reply: NonNullable<MessageDTO["replyTo"]> }) {
         el.classList.add("flash");
         setTimeout(() => el.classList.remove("flash"), 1200);
       }}
-      className="mt-1 flex max-w-[560px] items-baseline gap-1.5 rounded-md border-l-2 border-amethyst bg-wash/70 px-2 py-1 text-left text-[13px] hover:bg-wash"
+      className="mt-1 flex w-full max-w-[560px] items-baseline gap-1.5 rounded-md border-l-2 border-amethyst bg-black/[0.05] px-2 py-1 text-left text-[13px] hover:bg-wash"
     >
       <span className="shrink-0 font-medium text-ink">{reply.sender.name}</span>
       <span className="truncate text-ink-2">{text}</span>
@@ -267,6 +266,7 @@ export const MessageItem = memo(function MessageItem({
   pending?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const { me } = useChat();
   if (m.kind === "system") {
     return (
       <p className="py-1.5 text-center text-[12px] text-ink-3">
@@ -275,51 +275,78 @@ export const MessageItem = memo(function MessageItem({
     );
   }
 
+  const mine = m.sender.id === me.id;
+  const sticker = m.kind === "sticker";
+  const showText = !sticker && !editing && !!m.body;
+  // Time sits inside the bubble's last line (WhatsApp style) unless a file card ends the bubble.
+  const timeInline = showText && !m.file;
+  const time = (
+    <span className={`tabular whitespace-nowrap text-[11px] ${mine ? "text-ink-2" : "text-ink-3"}`}>
+      {m.editedAt && "diedit · "}
+      {formatTime(m.createdAt)}
+    </span>
+  );
+  const tone = mine ? "bg-header" : "bg-paper";
+
   return (
     <motion.div
-      initial={animate ? { opacity: 0, y: 6 } : false}
-      animate={{ opacity: pending ? 0.6 : 1, y: 0 }}
+      initial={animate ? { opacity: 0, y: 6, scale: 0.98 } : false}
+      animate={{ opacity: pending ? 0.6 : 1, y: 0, scale: 1 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       id={pending ? undefined : `msg-${m.id}`}
-      className={`group relative flex gap-3 rounded-lg px-3 py-0.5 transition-colors hover:bg-paper/70 ${grouped ? "" : "mt-3"}`}
+      className={`group relative flex gap-2 rounded-lg px-3 ${mine ? "flex-row-reverse" : ""} ${grouped ? "mt-0.5" : "mt-3"}`}
     >
-      {!pending && !editing && <MessageActions m={m} onEdit={() => setEditing(true)} />}
-      <div className="w-8 shrink-0 pt-0.5">
-        {grouped ? (
-          <span className="tabular invisible block pt-0.5 text-right text-[11px] text-ink-3 group-hover:visible">
-            {formatTime(m.createdAt)}
-          </span>
-        ) : (
-          <Avatar id={m.sender.id} name={m.sender.name} />
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        {!grouped && (
-          <div className="flex items-baseline gap-2">
-            <span className="text-[14px] font-semibold text-ink">{m.sender.name}</span>
-            <span className="tabular text-[12px] text-ink-3">{formatTime(m.createdAt)}</span>
-          </div>
-        )}
-        {m.forwardedFrom && (
-          <p className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-2">
-            <CornerUpRight className="size-3" aria-hidden />
-            Diteruskan dari <span className="font-medium">{m.forwardedFrom.name}</span>
-          </p>
-        )}
-        {m.replyTo && <ReplyQuote reply={m.replyTo} />}
-        {m.kind === "sticker" ? (
-          <StickerView id={m.body} animate={animate} />
-        ) : editing ? (
-          <EditBox m={m} onDone={() => setEditing(false)} />
-        ) : (
-          m.body && (
-            <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.5] text-ink">
-              <RichText text={m.body} />
-              {m.editedAt && <span className="ml-1 text-[12px] text-ink-3">(diedit)</span>}
+      {!mine && (
+        <div className="w-8 shrink-0 pt-0.5">{!grouped && <Avatar id={m.sender.id} name={m.sender.name} />}</div>
+      )}
+      <div className={`flex min-w-0 max-w-[min(680px,78%)] flex-col ${mine ? "items-end" : "items-start"}`}>
+        <div
+          className={`relative min-w-[88px] max-w-full ${
+            sticker
+              ? ""
+              : `${tone} rounded-2xl px-3 pb-1.5 pt-1.5 shadow-[0_1px_2px_rgba(45,36,54,0.16)] ${
+                  grouped ? "" : mine ? "rounded-tr-[4px]" : "rounded-tl-[4px]"
+                }`
+          }`}
+        >
+          {!sticker && !grouped && (
+            <span
+              aria-hidden
+              className={`absolute top-0 h-3 w-2.5 ${tone} ${
+                mine ? "-right-2 [clip-path:polygon(0_0,100%_0,0_100%)]" : "-left-2 [clip-path:polygon(0_0,100%_0,100%_100%)]"
+              }`}
+            />
+          )}
+          {!pending && !editing && <MessageActions m={m} onEdit={() => setEditing(true)} mine={mine} />}
+          {!mine && !grouped && (
+            <span className={`block text-[13px] font-semibold ${nameTone(m.sender.id)}`}>{m.sender.name}</span>
+          )}
+          {m.forwardedFrom && (
+            <p className="mt-0.5 flex items-center gap-1 text-[12px] italic text-ink-2">
+              <CornerUpRight className="size-3" aria-hidden />
+              Diteruskan dari <span className="font-medium not-italic">{m.forwardedFrom.name}</span>
             </p>
-          )
-        )}
-        {m.file && <FileCard file={m.file} roomId={m.roomId} />}
+          )}
+          {m.replyTo && <ReplyQuote reply={m.replyTo} />}
+          {sticker ? (
+            <StickerView id={m.body} animate={animate} />
+          ) : editing ? (
+            <EditBox m={m} onDone={() => setEditing(false)} />
+          ) : (
+            showText && (
+              <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.45] text-ink">
+                <RichText text={m.body} />
+                {timeInline && <span aria-hidden className={`inline-block ${m.editedAt ? "w-[92px]" : "w-[44px]"}`} />}
+              </p>
+            )
+          )}
+          {m.file && <FileCard file={m.file} roomId={m.roomId} />}
+          {timeInline ? (
+            <span className="absolute bottom-1 right-2.5">{time}</span>
+          ) : (
+            !editing && <div className={`mt-0.5 flex ${sticker && !mine ? "justify-start" : "justify-end"}`}>{time}</div>
+          )}
+        </div>
         <Reactions m={m} />
       </div>
     </motion.div>

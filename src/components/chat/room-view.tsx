@@ -99,7 +99,7 @@ export function RoomView({ room }: { room: RoomSummary }) {
 
   return (
     <section
-      className="relative flex min-w-0 flex-1 flex-col bg-paper"
+      className="relative flex min-w-0 flex-1 flex-col bg-cream"
       onDragEnter={(e) => e.dataTransfer.types.includes("Files") && setDragging(true)}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) e.preventDefault();
@@ -117,11 +117,11 @@ export function RoomView({ room }: { room: RoomSummary }) {
         }
       }}
     >
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-5">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-lavender bg-header px-5">
         {room.isDirect && room.peer ? (
           <Avatar id={room.peer.id} name={room.peer.name} size={28} presence={presenceOf(room.peer.id)} />
         ) : (
-          <Icon className="size-[18px] text-amethyst" aria-hidden />
+          <span className="grid size-8 place-items-center rounded-lg bg-amethyst text-white"><Icon className="size-4" aria-hidden /></span>
         )}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[16px] font-semibold text-ink">{room.name}</h1>
@@ -138,7 +138,7 @@ export function RoomView({ room }: { room: RoomSummary }) {
         {!room.isDirect && (
           <button
             onClick={() => setMembersOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-wash hover:text-ink"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink"
           >
             <UserPlus className="size-4" aria-hidden /> Anggota
           </button>
@@ -147,7 +147,7 @@ export function RoomView({ room }: { room: RoomSummary }) {
           onClick={toggleFilePanel}
           aria-pressed={filePanelOpen}
           title="Panel file (Ctrl+.)"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-pressed:bg-wash aria-pressed:text-ink"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-pressed:bg-amethyst aria-pressed:text-white"
         >
           <PanelRight className="size-4" aria-hidden /> File
         </button>
@@ -330,7 +330,7 @@ function MessageList({ list, openedAt }: { list: MessageDTO[]; openedAt: number 
           <Fragment key={m.id}>
             {showDay && (
               <div className="sticky top-0 z-[1] my-3 flex justify-center">
-                <span className="rounded-full border border-line bg-paper px-3 py-0.5 text-[12px] font-medium text-ink-2">
+                <span className="rounded-full bg-dust px-3 py-0.5 text-[12px] font-semibold text-night shadow-[0_1px_2px_rgba(45,36,54,0.08)]">
                   {day}
                 </span>
               </div>
@@ -346,7 +346,7 @@ function MessageList({ list, openedAt }: { list: MessageDTO[]; openedAt: number 
 function RoomIntro({ room, empty }: { room: RoomSummary; empty: boolean }) {
   return (
     <div className="px-4 pb-4 pt-10">
-      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-ink">
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-amethyst-strong">
         {room.isDirect ? room.name : `Selamat datang di ${room.name}`}
       </h2>
       <p className="mt-1 max-w-[60ch] text-[14px] text-ink-2">
@@ -415,7 +415,7 @@ function NotifyMenu({ room }: { room: RoomSummary }) {
         aria-expanded={open}
         aria-label={`Notifikasi: ${NOTIFY_OPTIONS.find((o) => o.v === current)?.label}`}
         title="Notifikasi ruangan ini"
-        className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-expanded:bg-wash"
+        className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-expanded:bg-lavender"
       >
         <Icon className="size-4" />
       </button>
@@ -527,7 +527,7 @@ function Composer({
           onPick={(u) => mention.pick(u, setText)}
         />
       )}
-      <div className="relative flex items-end gap-2 rounded-xl border border-line-strong bg-paper p-2 transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
+      <div className="relative flex items-end gap-2 rounded-xl border border-amethyst/35 bg-paper p-2 shadow-[0_1px_2px_rgba(45,36,54,0.05)] transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
         <button
           onClick={() => fileInput.current?.click()}
           aria-label="Lampirkan file"

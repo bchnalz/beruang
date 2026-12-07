@@ -54,17 +54,17 @@ export function FilePanel() {
           animate={{ width: 320, opacity: 1 }}
           exit={{ width: 0, opacity: 0, transition: { duration: 0.16 } }}
           transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-          className="shrink-0 overflow-hidden border-l border-line bg-cream"
+          className="shrink-0 overflow-hidden border-l border-sage/40 bg-sage-wash"
           aria-label="File di ruangan ini"
         >
           <div className="flex h-full w-[320px] flex-col">
-            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
-              <h2 className="text-[15px] font-semibold text-ink">File</h2>
+            <div className="flex h-14 shrink-0 items-center justify-between bg-sage px-4">
+              <h2 className="text-[15px] font-semibold text-night">File ruangan</h2>
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as Sort)}
                 aria-label="Urutkan file"
-                className="h-7 rounded-md border border-line bg-paper px-1.5 text-[12px] text-ink-2 focus:border-amethyst focus:outline-none"
+                className="h-7 rounded-md border border-sage-ink/30 bg-sage-wash px-1.5 text-[12px] text-night focus:border-night focus:outline-none"
               >
                 <option value="baru">Terbaru</option>
                 <option value="nama">Nama</option>
@@ -79,7 +79,7 @@ export function FilePanel() {
                     key={k}
                     onClick={() => setKind(k)}
                     aria-pressed={kind === k}
-                    className="h-7 rounded-full border border-line bg-paper px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:border-line-strong aria-pressed:border-amethyst aria-pressed:bg-lavender/50 aria-pressed:text-ink"
+                    className="h-7 rounded-full border border-sage/50 bg-paper px-2.5 text-[12px] font-medium text-sage-ink transition-colors hover:border-sage aria-pressed:border-sage-ink aria-pressed:bg-sage-ink aria-pressed:text-white"
                   >
                     {k === "all" ? "Semua" : FILE_KIND_LABEL[k]}
                   </button>
@@ -91,7 +91,7 @@ export function FilePanel() {
               {files === null ? (
                 <div className="space-y-2 px-2 pt-2">
                   {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className="h-12 animate-pulse rounded-lg bg-wash" />
+                    <div key={i} className="h-12 animate-pulse rounded-lg bg-sage/25" />
                   ))}
                 </div>
               ) : shown.length === 0 ? (
@@ -116,7 +116,7 @@ export function FilePanel() {
 function PanelRow({ file, onForward }: { file: RoomFileDTO; onForward: (r: DOMRect | null) => void }) {
   const ref = useRef<HTMLLIElement>(null);
   return (
-    <li ref={ref} className="group flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-paper">
+    <li ref={ref} className="group flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-paper hover:shadow-[0_1px_2px_rgba(45,36,54,0.06)]">
       <FileGlyph file={file} size={32} />
       <div className="min-w-0 flex-1">
         <a
@@ -136,7 +136,7 @@ function PanelRow({ file, onForward }: { file: RoomFileDTO; onForward: (r: DOMRe
         <a
           href={downloadUrl(file.id)}
           aria-label={`Unduh ${file.name}`}
-          className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-wash hover:text-ink"
+          className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-sage/25 hover:text-ink"
         >
           <Download className="size-3.5" />
         </a>
