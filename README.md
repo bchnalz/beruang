@@ -11,7 +11,7 @@ sebagai fitur utama: kirim file ke ruangan, lalu teruskan ke ruangan lain
 | App | Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind CSS 4 |
 | Database | Neon Postgres + Drizzle ORM (Postgres lokal untuk development) |
 | Auth | Better Auth (email + password) |
-| File | Vercel Blob **privat**, upload langsung dari browser, unduh lewat URL bertanda tangan 10 menit |
+| File | Google Drive admin (OAuth `drive.file`) atau Vercel Blob **privat**; unduhan selalu lewat cek akses ruangan |
 | Realtime | Ably (pub/sub + presence status online) di balik `src/server/realtime.ts`; tanpa kunci Ably app memakai polling |
 | Notifikasi | Web Push (VAPID) lewat service worker `public/sw.js` |
 | Error | Sentry (opsional, aktif bila DSN diisi) |
@@ -40,6 +40,34 @@ biasa, jadi Postgres lokal bisa dipakai tanpa Neon. Upload file butuh
    Opsional: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` untuk push notif (lihat di bawah) dan variabel `SENTRY_*` untuk pemantauan error.
 5. Jalankan migrasi sekali: `pnpm db:migrate` dengan `DATABASE_URL_UNPOOLED` produksi.
 6. Buat admin pertama: `pnpm admin:create <username> "<Nama>"` dengan env produksi. Perintah yang sama me-reset admin yang terkunci.
+
+## Simpan file di Google Drive
+
+File bisa disimpan di Google Drive milik admin (misalnya akun pribadi dengan kuota 1 TB) sebagai ganti
+Vercel Blob. Anggota tidak perlu akses Drive: unduhan tetap lewat Beruang dengan cek ruangan yang sama.
+Beruang hanya memakai izin `drive.file`, jadi aplikasi hanya melihat file yang ia buat di folder **Beruang**.
+
+Ganti `<domain>` dengan domain produksi, misalnya `beruang.vercel.app`.
+
+1. Buka [console.cloud.google.com](https://console.cloud.google.com), buat project baru (misalnya "Beruang").
+2. **APIs & Services → Library**, cari **Google Drive API**, klik **Enable**.
+3. **Google Auth Platform → Branding**: isi nama aplikasi, email dukungan, email developer,
+   homepage `https://<domain>`, dan privacy policy `https://<domain>/privasi`.
+4. **Google Auth Platform → Audience**: pilih **External**, lalu klik **Publish app** (status *In production*).
+   Jangan biarkan di *Testing*: di mode itu koneksi Drive kedaluwarsa setiap 7 hari.
+5. **Google Auth Platform → Data Access → Add or remove scopes**: centang
+   `https://www.googleapis.com/auth/drive.file`, simpan.
+6. **Google Auth Platform → Clients → Create client**: tipe **Web application**, tambahkan
+   **Authorized redirect URI** `https://<domain>/api/admin/drive/callback`. Salin **Client ID** dan **Client secret**.
+7. Di Vercel, tambahkan env `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`, lalu redeploy.
+8. Masuk sebagai admin → **Admin → Penyimpanan → Hubungkan Google Drive**, pilih akun Google pemilik Drive,
+   izinkan. Bila muncul peringatan "Google belum memverifikasi aplikasi ini", klik **Lanjutan → Buka Beruang**
+   (aman: aplikasi ini milik Anda sendiri).
+
+Setelah terhubung, semua file baru masuk ke folder **Beruang** di Drive tersebut. File lama di Vercel Blob tetap
+bisa diunduh selama `BLOB_READ_WRITE_TOKEN` masih ada. Upload dikirim per potongan 4 MB lewat server dan unduhan
+di-stream lewat server, jadi batas 15 MB tetap berlaku. Jangan hapus atau pindahkan file di folder itu secara manual:
+pesan yang menunjuk ke file tersebut tidak bisa diunduh lagi.
 
 ## Push notifikasi
 

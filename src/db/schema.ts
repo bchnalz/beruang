@@ -284,6 +284,39 @@ export const auditLog = pgTable(
   ],
 );
 
+/** Small key/value settings an admin changes at runtime (e.g. the connected Google Drive). */
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<Record<string, unknown>>().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * An upload to Google Drive in progress. The browser sends the file in chunks
+ * through /api/uploads/[id]; the resumable session URL never leaves the server.
+ */
+export const driveUploads = pgTable(
+  "drive_uploads",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    sessionUrl: text("session_url").notNull(),
+    received: bigint("received", { mode: "number" }).notNull().default(0),
+    /** Set when Drive confirms the last chunk. */
+    driveFileId: text("drive_file_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("drive_uploads_created_idx").on(t.createdAt)],
+);
+
 export type Room = typeof rooms.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type FileRow = typeof files.$inferSelect;

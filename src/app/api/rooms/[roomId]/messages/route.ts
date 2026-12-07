@@ -9,6 +9,10 @@ import { postFileMessage, postStickerMessage, postTextMessage } from "@/server/m
 import { getSticker } from "@/config/stickers";
 import { roomUploadPrefix } from "@/lib/uploads";
 import { limits } from "@/server/rate-limit";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { driveUploads } from "@/db/schema";
+import { DRIVE_PREFIX, driveFileMeta } from "@/server/drive";
 
 type Ctx = RouteContext<"/api/rooms/[roomId]/messages">;
 
@@ -44,7 +48,10 @@ const PostMessage = z.union([
     kind: z.literal("file"),
     caption: z.string().trim().max(2000).default(""),
     name: z.string().trim().min(1).max(255),
-    pathname: z.string().min(1),
+    /** Vercel Blob upload. */
+    pathname: z.string().min(1).optional(),
+    /** Google Drive upload (see /api/uploads). */
+    uploadId: z.string().min(1).max(64).optional(),
     replyToId: z.string().max(64).nullish(),
   }),
 ]);
@@ -67,6 +74,41 @@ export const POST = route(async (req: NextRequest, ctx: Ctx) => {
     return NextResponse.json({ message }, { status: 201 });
   }
 
+  if (input.uploadId) {
+    // The upload row proves who sent it to which room; Drive itself confirms
+    // the file exists in our folder with the announced size.
+    const [up] = await db
+      .select()
+      .from(driveUploads)
+      .where(and(eq(driveUploads.id, input.uploadId), eq(driveUploads.userId, me.id), eq(driveUploads.roomId, roomId)));
+    if (!up?.driveFileId) throw badRequest("File belum selesai diunggah.");
+    const meta = await driveFileMeta(up.driveFileId);
+    if (
+      !meta ||
+      meta.file.trashed ||
+      !meta.file.parents?.includes(meta.settings.folderId) ||
+      Number(meta.file.size) !== up.sizeBytes
+    ) {
+      throw badRequest("File di Google Drive tidak cocok. Coba unggah ulang.");
+    }
+    const message = await postFileMessage({
+      roomId,
+      senderId: me.id,
+      caption: input.caption,
+      name: input.name,
+      replyToId: input.replyToId,
+      blob: {
+        url: `gdrive:${up.driveFileId}`,
+        pathname: `${DRIVE_PREFIX}${up.driveFileId}`,
+        contentType: up.contentType,
+        size: up.sizeBytes,
+      },
+    });
+    await db.delete(driveUploads).where(eq(driveUploads.id, up.id));
+    return NextResponse.json({ message }, { status: 201 });
+  }
+
+  if (!input.pathname) throw badRequest("File belum selesai diunggah.");
   // The upload token only allowed this user's prefix in this room, and we read
   // size/type from Blob itself rather than trusting the client.
   if (!input.pathname.startsWith(roomUploadPrefix(roomId, me.id))) {

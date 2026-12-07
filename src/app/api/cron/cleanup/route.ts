@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { and, inArray, isNull, lt, sql } from "drizzle-orm";
 import { del, list } from "@vercel/blob";
 import { db } from "@/db";
-import { files } from "@/db/schema";
+import { driveUploads, files } from "@/db/schema";
+import { deleteDriveFiles } from "@/server/drive";
 import { FILE_RETENTION_DAYS } from "@/config/app";
 import { route, unauthorized } from "@/server/http";
 import { deleteUnreferencedFiles, expireFiles } from "@/server/mutations";
@@ -45,6 +46,17 @@ export const GET = route(async (req: Request) => {
       }
       cursor = page.hasMore ? page.cursor : undefined;
     } while (cursor);
+  }
+
+  // 1b. Google Drive uploads that never became a message (tab closed, error).
+  const staleUploads = await db
+    .select({ id: driveUploads.id, driveFileId: driveUploads.driveFileId })
+    .from(driveUploads)
+    .where(lt(driveUploads.createdAt, new Date(Date.now() - DAY)));
+  if (staleUploads.length) {
+    await deleteDriveFiles(staleUploads.flatMap((u) => (u.driveFileId ? [u.driveFileId] : [])));
+    await db.delete(driveUploads).where(inArray(driveUploads.id, staleUploads.map((u) => u.id)));
+    report.orphanBlobs += staleUploads.filter((u) => u.driveFileId).length;
   }
 
   // 2. File rows nobody points at.

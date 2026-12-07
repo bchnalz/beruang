@@ -24,13 +24,15 @@ import { Field } from "@/components/ui/field";
 import { Dialog } from "@/components/ui/dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { ToastProvider, useToast } from "@/components/ui/toasts";
+import { StorageTab } from "./storage-tab";
 import type { AdminAuditEntry, AdminRoom, AdminUser } from "@/server/admin-queries";
 
-type Tab = "users" | "import" | "rooms" | "audit";
+type Tab = "users" | "import" | "rooms" | "storage" | "audit";
 const TABS: { id: Tab; label: string }[] = [
   { id: "users", label: "Pengguna" },
   { id: "import", label: "Import pengguna" },
   { id: "rooms", label: "Ruangan" },
+  { id: "storage", label: "Penyimpanan" },
   { id: "audit", label: "Log aktivitas" },
 ];
 
@@ -44,6 +46,11 @@ export function AdminApp(props: { appName: string; meId: string }) {
 
 function AdminShell({ appName, meId }: { appName: string; meId: string }) {
   const [tab, setTab] = useState<Tab>("users");
+  // Back from Google (?drive=...): land on the storage tab.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (new URLSearchParams(window.location.search).has("drive")) setTab("storage");
+  }, []);
   return (
     <div className="min-h-dvh bg-cream">
       <header className="sticky top-0 z-10 border-b border-line bg-paper/95 backdrop-blur">
@@ -76,6 +83,7 @@ function AdminShell({ appName, meId }: { appName: string; meId: string }) {
         {tab === "users" && <UsersTab meId={meId} />}
         {tab === "import" && <ImportTab onDone={() => setTab("users")} />}
         {tab === "rooms" && <RoomsTab />}
+        {tab === "storage" && <StorageTab />}
         {tab === "audit" && <AuditTab />}
       </main>
     </div>
@@ -812,6 +820,8 @@ const ACTION_LABEL: Record<string, string> = {
   "room.member_remove": "mengeluarkan",
   "room.leave": "keluar dari ruangan",
   "file.download": "mengunduh",
+  "storage.drive.connect": "menghubungkan Google Drive",
+  "storage.drive.disconnect": "memutus Google Drive",
   "file.forward": "meneruskan",
   "file.delete": "menghapus file",
   "message.delete": "menghapus pesan",
