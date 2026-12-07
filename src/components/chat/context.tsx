@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { MessageDTO, RoomSummary, UserLite } from "@/lib/types";
+import type { MessageDTO, NotifyLevel, RoomSummary, UserLite } from "@/lib/types";
+import type { PresenceState } from "@/components/ui/avatar";
+import type { PushStatus } from "@/lib/push-client";
 import type { UploadItem } from "./use-uploads";
 
 export interface Flight {
@@ -24,8 +26,20 @@ export interface ChatCtx {
   filePanelOpen: boolean;
   pulseRoomId: string | null;
   selectRoom: (id: string) => void;
-  sendText: (roomId: string, body: string) => Promise<void>;
-  sendSticker: (roomId: string, stickerId: string) => Promise<void>;
+  sendText: (roomId: string, body: string, replyToId?: string | null) => Promise<void>;
+  sendSticker: (roomId: string, stickerId: string, replyToId?: string | null) => Promise<void>;
+  toggleReaction: (message: MessageDTO, emoji: string) => Promise<void>;
+  /** The message being answered in each room's composer. */
+  replyingTo: Record<string, MessageDTO | null>;
+  setReplyingTo: (roomId: string, m: MessageDTO | null) => void;
+  setNotify: (roomId: string, notify: NotifyLevel) => Promise<void>;
+  /** null when presence is unavailable (no realtime). */
+  presenceOf: (userId: string) => PresenceState | null;
+  statusOf: (u: Pick<UserLite, "id" | "statusText">) => string | null;
+  myStatus: { statusText: string | null; dnd: boolean };
+  setMyStatus: (patch: { statusText?: string | null; dnd?: boolean }) => Promise<void>;
+  pushState: PushStatus;
+  togglePush: () => Promise<PushStatus>;
   editMessage: (messageId: string, body: string) => Promise<void>;
   deleteMessage: (messageId: string) => Promise<void>;
   leaveRoom: (roomId: string) => Promise<void>;

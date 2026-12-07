@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Link from "next/link";
-import { Hash, KeyRound, Lock, LogOut, Plus, Search, MessageCirclePlus, ShieldCheck } from "lucide-react";
+import { BellOff, Hash, KeyRound, Lock, LogOut, Moon, Plus, Search, MessageCirclePlus, ShieldCheck } from "lucide-react";
+import { StatusDialog } from "./status-dialog";
 import { signOut } from "@/lib/auth-client";
 import type { ConnectionState } from "@/lib/realtime/client";
 import type { RoomSummary } from "@/lib/types";
@@ -19,7 +20,8 @@ const connLabel: Record<ConnectionState, string> = {
 };
 
 export function Sidebar({ connection }: { connection: ConnectionState }) {
-  const { appName, rooms, me, isAdmin, openNewRoom, openPalette, openDirect } = useChat();
+  const { appName, rooms, me, isAdmin, openNewRoom, openPalette, openDirect, myStatus, presenceOf } = useChat();
+  const [statusOpen, setStatusOpen] = useState(false);
   const groups = rooms.filter((r) => !r.isDirect);
   const dms = rooms.filter((r) => r.isDirect);
   const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
@@ -68,21 +70,29 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
         </Section>
       </nav>
 
-      <div className="flex items-center gap-2.5 border-t border-line px-3 py-2.5">
-        <Avatar id={me.id} name={me.name} size={30} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-ink" title={me.username ? `@${me.username}` : undefined}>
-            {me.name}
-          </p>
-          <p className="flex items-center gap-1.5 text-[12px] text-ink-2">
-            <span
-              className={`size-1.5 rounded-full ${
-                connection === "online" ? "bg-sage" : connection === "offline" ? "bg-apricot" : "bg-ink-3"
-              }`}
-            />
-            {connLabel[connection]}
-          </p>
-        </div>
+      <div className="flex items-center gap-1.5 border-t border-line px-2 py-2">
+        <button
+          onClick={() => setStatusOpen(true)}
+          title="Atur status, jangan ganggu, dan notifikasi"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-paper/70"
+        >
+          <Avatar id={me.id} name={me.name} size={30} presence={presenceOf(me.id) ?? undefined} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1 truncate text-[13px] font-medium text-ink">
+              <span className="truncate">{me.name}</span>
+              {myStatus.dnd && <Moon className="size-3 shrink-0 text-ink-3" aria-label="Jangan ganggu" />}
+            </span>
+            <span className="flex items-center gap-1.5 text-[12px] text-ink-2">
+              <span
+                title={connLabel[connection]}
+                className={`size-1.5 shrink-0 rounded-full ${
+                  connection === "online" ? "bg-sage" : connection === "offline" ? "bg-apricot" : "bg-ink-3"
+                }`}
+              />
+              <span className="truncate">{myStatus.statusText || (connection === "online" ? "Atur status" : connLabel[connection])}</span>
+            </span>
+          </span>
+        </button>
         <Link
           href="/ganti-password"
           aria-label="Ganti kata sandi"
@@ -103,6 +113,7 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
           <LogOut className="size-4" />
         </button>
       </div>
+      <StatusDialog open={statusOpen} onClose={() => setStatusOpen(false)} />
     </aside>
   );
 }
@@ -133,7 +144,8 @@ function Section(props: {
 }
 
 function RoomItem({ room }: { room: RoomSummary }) {
-  const { activeRoomId, selectRoom, sendFiles, pulseRoomId } = useChat();
+  const { activeRoomId, selectRoom, sendFiles, pulseRoomId, presenceOf } = useChat();
+  const muted = room.notify === "none";
   const toast = useToast();
   const [dragOver, setDragOver] = useState(false);
   const active = room.id === activeRoomId;
@@ -174,11 +186,12 @@ function RoomItem({ room }: { room: RoomSummary }) {
         }`}
       >
         {room.isDirect && room.peer ? (
-          <Avatar id={room.peer.id} name={room.peer.name} size={20} />
+          <Avatar id={room.peer.id} name={room.peer.name} size={20} presence={presenceOf(room.peer.id)} />
         ) : (
           <Icon className={`size-4 shrink-0 ${active ? "text-amethyst" : "text-ink-3"}`} aria-hidden />
         )}
         <span className="flex-1 truncate">{room.name}</span>
+        {muted && <BellOff className="size-3 shrink-0 text-ink-3" aria-label="Dibisukan" />}
         <AnimatePresence>
           {room.unread > 0 && !active && (
             <motion.span
@@ -187,7 +200,9 @@ function RoomItem({ room }: { room: RoomSummary }) {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.6, opacity: 0, transition: { duration: 0.1 } }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="tabular min-w-5 rounded-full bg-apricot px-1.5 text-center text-[11px] font-semibold leading-5 text-apricot-ink"
+              className={`tabular min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 ${
+                muted ? "bg-line text-ink-2" : "bg-apricot text-apricot-ink"
+              }`}
               aria-label={`${room.unread} pesan belum dibaca`}
             >
               {room.unread > 99 ? "99+" : room.unread}

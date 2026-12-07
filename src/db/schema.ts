@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   index,
@@ -40,6 +41,10 @@ export const user = pgTable("user", {
   mustChangePassword: boolean("must_change_password").notNull().default(false),
   /** A deactivated account cannot sign in and has no sessions. */
   deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
+  /** Short status the person sets, e.g. "Sedang rapat sampai 14.00". */
+  statusText: text("status_text"),
+  /** Do not disturb: no push notifications or sounds. */
+  dnd: boolean("dnd").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -113,6 +118,8 @@ export const rateLimit = pgTable("rate_limit", {
 /* ------------------------------------------------------------------ */
 
 export const memberRole = pgEnum("member_role", ["owner", "admin", "member"]);
+/** Which messages in a room notify a member: every message, only mentions, or none. */
+export const notifyLevel = pgEnum("notify_level", ["all", "mention", "none"]);
 export const messageKind = pgEnum("message_kind", ["text", "file", "system", "sticker"]);
 
 export const rooms = pgTable(
@@ -155,6 +162,7 @@ export const roomMembers = pgTable(
     lastReadAt: timestamp("last_read_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    notify: notifyLevel("notify").notNull().default("mention"),
   },
   (t) => [
     primaryKey({ columns: [t.roomId, t.userId] }),
@@ -208,6 +216,8 @@ export const messages = pgTable(
       () => rooms.id,
       { onDelete: "set null" },
     ),
+    /** The message this one answers (same room). */
+    replyToId: text("reply_to_id").references((): AnyPgColumn => messages.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     editedAt: timestamp("edited_at", { withTimezone: true }),
   },
@@ -220,6 +230,39 @@ export const messages = pgTable(
       sql`to_tsvector('simple', ${t.body})`,
     ),
   ],
+);
+
+/** One row per person per emoji per message. */
+export const messageReactions = pgTable(
+  "message_reactions",
+  {
+    messageId: text("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    emoji: text("emoji").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.messageId, t.userId, t.emoji] })],
+);
+
+/** Web Push subscriptions: one per browser the person allowed notifications in. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
 );
 
 /** Who did what: sign-in management, downloads, forwards, deletions. */

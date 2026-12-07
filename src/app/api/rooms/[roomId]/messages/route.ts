@@ -33,16 +33,19 @@ const PostMessage = z.union([
   z.object({
     kind: z.literal("text"),
     body: z.string().trim().min(1, "Pesan kosong.").max(8000, "Pesan terlalu panjang."),
+    replyToId: z.string().max(64).nullish(),
   }),
   z.object({
     kind: z.literal("sticker"),
     stickerId: z.string().min(1).max(200),
+    replyToId: z.string().max(64).nullish(),
   }),
   z.object({
     kind: z.literal("file"),
     caption: z.string().trim().max(2000).default(""),
     name: z.string().trim().min(1).max(255),
     pathname: z.string().min(1),
+    replyToId: z.string().max(64).nullish(),
   }),
 ]);
 
@@ -54,13 +57,13 @@ export const POST = route(async (req: NextRequest, ctx: Ctx) => {
   const input = await readJson(req, PostMessage);
 
   if (input.kind === "text") {
-    const message = await postTextMessage(roomId, me.id, input.body);
+    const message = await postTextMessage(roomId, me.id, input.body, input.replyToId);
     return NextResponse.json({ message }, { status: 201 });
   }
 
   if (input.kind === "sticker") {
     if (!getSticker(input.stickerId)) throw badRequest("Stiker tidak dikenal.");
-    const message = await postStickerMessage(roomId, me.id, input.stickerId);
+    const message = await postStickerMessage(roomId, me.id, input.stickerId, input.replyToId);
     return NextResponse.json({ message }, { status: 201 });
   }
 
@@ -77,6 +80,7 @@ export const POST = route(async (req: NextRequest, ctx: Ctx) => {
     senderId: me.id,
     caption: input.caption,
     name: input.name,
+    replyToId: input.replyToId,
     blob: {
       url: blob.url,
       pathname: blob.pathname,

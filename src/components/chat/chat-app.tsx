@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { api } from "@/lib/api";
-import type { FileDTO, MessageDTO, RealtimeEvent, RoomSummary, UserLite } from "@/lib/types";
+import type { FileDTO, MessageDTO, NotifyLevel, Reaction, RealtimeEvent, RoomSummary, UserLite } from "@/lib/types";
+import type { PresenceState } from "@/components/ui/avatar";
+import { mentions, mentionsEveryone } from "@/lib/mentions";
+import { disablePush, enablePush, syncPush, type PushStatus } from "@/lib/push-client";
 import { useRealtime } from "@/lib/realtime/client";
 import { ToastProvider, useToast } from "@/components/ui/toasts";
 import { Chat, type ChatCtx, type Flight } from "./context";
@@ -36,8 +39,6 @@ function mergeMessages(list: MessageDTO[] = [], incoming: MessageDTO[]) {
   for (const m of incoming) byId.set(m.id, m);
   return [...byId.values()].sort((a, b) => a.seq - b.seq);
 }
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** A short two-tone chime, generated so there is no audio file to ship. */
 function chime() {
@@ -73,6 +74,16 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   const [dialog, setDialog] = useState<"new-room" | "direct" | "palette" | null>(null);
   const [flights, setFlights] = useState<Flight[]>([]);
   const [pulseRoomId, setPulseRoomId] = useState<string | null>(null);
+  const [replyingTo, setReplyingTo] = useState<Record<string, MessageDTO | null>>({});
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, string | null>>({});
+  const [myStatus, setMyStatusState] = useState<{ statusText: string | null; dnd: boolean }>({ statusText: null, dnd: false });
+  const [pushState, setPushState] = useState<PushStatus>("off");
+  const myStatusRef = useRef(myStatus);
+  const pushRef = useRef(pushState);
+  useEffect(() => {
+    myStatusRef.current = myStatus;
+    pushRef.current = pushState;
+  });
   const activeRef = useRef(activeRoomId);
   const messagesRef = useRef(messages);
   useEffect(() => {
@@ -140,15 +151,15 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
 
   const notify = useCallback(
     (msg: MessageDTO) => {
-      if (msg.sender.id === me.id || msg.kind === "system") return;
+      if (msg.sender.id === me.id || msg.kind === "system" || myStatusRef.current.dnd) return;
       const room = rooms.find((r) => r.id === msg.roomId);
-      const mentioned =
-        msg.kind === "text" &&
-        Boolean(me.username) &&
-        new RegExp(`(^|[^\\w.@])@${escapeRe(me.username!)}(?![\\w-])`, "i").test(msg.body);
+      if (!room || room.notify === "none") return;
+      const mentioned = msg.kind === "text" && (mentions(msg.body, me.username) || mentionsEveryone(msg.body));
       const visible = document.visibilityState === "visible" && activeRef.current === msg.roomId;
-      if (visible || !(room?.isDirect || mentioned)) return;
+      if (visible || !(room.isDirect || mentioned || room.notify === "all")) return;
       chime();
+      // With push on, the service worker shows the notification (also when this tab is closed).
+      if (pushRef.current === "on") return;
       if ("Notification" in window && Notification.permission === "granted") {
         const body = msg.file
           ? `Mengirim file: ${msg.file.name}`
@@ -201,6 +212,14 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     );
   }, []);
 
+  const setReactions = useCallback((roomId: string, messageId: string, reactions: Reaction[]) => {
+    setMessages((m) =>
+      m[roomId]
+        ? { ...m, [roomId]: m[roomId].map((x) => (x.id === messageId ? { ...x, reactions } : x)) }
+        : m,
+    );
+  }, []);
+
   /** Leave the view of a room we are no longer in. */
   const dropRoom = useCallback(
     async (roomId: string) => {
@@ -228,6 +247,10 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         replaceMessage(e.message);
       } else if (e.type === "message.deleted") {
         removeMessage(e.roomId, e.messageId);
+      } else if (e.type === "message.reactions") {
+        setReactions(e.roomId, e.messageId, e.reactions);
+      } else if (e.type === "user.status") {
+        setStatusOverrides((m) => ({ ...m, [e.userId]: e.statusText }));
       } else if (e.type === "room.removed") {
         void dropRoom(e.roomId);
       } else if (e.type === "session.ended") {
@@ -236,7 +259,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         void reloadRooms();
       }
     },
-    [receive, notify, reloadRooms, replaceMessage, removeMessage, dropRoom],
+    [receive, notify, reloadRooms, replaceMessage, removeMessage, dropRoom, setReactions],
   );
 
   /**
@@ -265,7 +288,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     }
   }, [reloadRooms, loadMessages]);
 
-  const { state: connection } = useRealtime({
+  const { state: connection, presence: presenceMap } = useRealtime({
     userId: me.id,
     roomIds: rooms.map((r) => r.id),
     onEvent,
@@ -311,21 +334,90 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   });
 
   const sendText = useCallback(
-    async (roomId: string, body: string) => {
+    async (roomId: string, body: string, replyToId?: string | null) => {
       const { message } = await api<{ message: MessageDTO }>(`/api/rooms/${roomId}/messages`, {
         method: "POST",
-        json: { kind: "text", body },
+        json: { kind: "text", body, replyToId: replyToId ?? null },
       });
       receive(message);
     },
     [receive],
   );
 
+  const toggleReaction = useCallback(
+    async (message: MessageDTO, emoji: string) => {
+      const { reactions } = await api<{ reactions: Reaction[] }>(`/api/messages/${message.id}/reactions`, {
+        method: "POST",
+        json: { emoji },
+      });
+      setReactions(message.roomId, message.id, reactions);
+    },
+    [setReactions],
+  );
+
+  const setNotify = useCallback(async (roomId: string, notify: NotifyLevel) => {
+    await api(`/api/rooms/${roomId}/notify`, { method: "PUT", json: { notify } });
+    setRooms((rs) => rs.map((r) => (r.id === roomId ? { ...r, notify } : r)));
+  }, []);
+
+  const setMyStatus = useCallback(
+    async (patch: { statusText?: string | null; dnd?: boolean }) => {
+      await api("/api/me/status", { method: "PATCH", json: patch });
+      setMyStatusState((s) => ({ ...s, ...patch }));
+      if (patch.statusText !== undefined) setStatusOverrides((m) => ({ ...m, [me.id]: patch.statusText ?? null }));
+    },
+    [me.id],
+  );
+
+  const togglePush = useCallback(async () => {
+    const next = pushRef.current === "on" ? await disablePush() : await enablePush();
+    setPushState(next);
+    return next;
+  }, []);
+
+  // Load my status and the push state once.
+  useEffect(() => {
+    api<{ statusText: string | null; dnd: boolean }>("/api/me/status")
+      .then(setMyStatusState)
+      .catch(() => {});
+    syncPush()
+      .then(setPushState)
+      .catch(() => setPushState("unsupported"));
+  }, []);
+
+  // Clicking a push notification opens its room (from the worker, or via ?room= on a fresh window).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const room = url.searchParams.get("room");
+    if (room) {
+      url.searchParams.delete("room");
+      window.history.replaceState(null, "", url.pathname + url.search);
+      localStorage.setItem(LAST_ROOM_KEY, room);
+    }
+    if (!("serviceWorker" in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === "open-room" && e.data.roomId) selectRef.current(e.data.roomId);
+    };
+    navigator.serviceWorker.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker.removeEventListener("message", onMsg);
+  }, []);
+
+  const presenceOf = useCallback(
+    (userId: string): PresenceState | null =>
+      connection === "polling" ? null : (presenceMap[userId] ?? "offline"),
+    [presenceMap, connection],
+  );
+
+  const statusOf = useCallback(
+    (u: Pick<UserLite, "id" | "statusText">) => (u.id in statusOverrides ? statusOverrides[u.id] : (u.statusText ?? null)),
+    [statusOverrides],
+  );
+
   const sendSticker = useCallback(
-    async (roomId: string, stickerId: string) => {
+    async (roomId: string, stickerId: string, replyToId?: string | null) => {
       const { message } = await api<{ message: MessageDTO }>(`/api/rooms/${roomId}/messages`, {
         method: "POST",
-        json: { kind: "sticker", stickerId },
+        json: { kind: "sticker", stickerId, replyToId: replyToId ?? null },
       });
       receive(message);
     },
@@ -432,6 +524,16 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       editMessage,
       deleteMessage,
       leaveRoom,
+      toggleReaction,
+      replyingTo,
+      setReplyingTo: (roomId: string, m: MessageDTO | null) => setReplyingTo((r) => ({ ...r, [roomId]: m })),
+      setNotify,
+      presenceOf,
+      statusOf,
+      myStatus,
+      setMyStatus,
+      pushState,
+      togglePush,
       sendFiles: uploads.start,
       dismissUpload: uploads.dismiss,
       retryUpload: uploads.retry,
@@ -444,7 +546,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       reloadRooms: async () => void (await reloadRooms()),
       launchFlights,
     }),
-    [me, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, loadOlder, reloadRooms, launchFlights],
+    [me, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, toggleReaction, replyingTo, setNotify, presenceOf, statusOf, myStatus, setMyStatus, pushState, togglePush, loadOlder, reloadRooms, launchFlights],
   );
 
   return (

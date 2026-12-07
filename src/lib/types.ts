@@ -7,6 +7,8 @@ export interface UserLite {
   name: string;
   username: string | null;
   image: string | null;
+  /** The status line they set ("Sedang rapat"). */
+  statusText?: string | null;
 }
 
 export interface RoomSummary {
@@ -18,6 +20,7 @@ export interface RoomSummary {
   isDirect: boolean;
   role: Role;
   unread: number;
+  notify: NotifyLevel;
   lastMessageAt: string;
   /** For DMs: the other person. */
   peer: UserLite | null;
@@ -47,8 +50,32 @@ export interface MessageDTO {
   sender: UserLite;
   file: FileDTO | null;
   forwardedFrom: { id: string; name: string } | null;
+  /** The message this one answers, as a short preview. */
+  replyTo: ReplyPreview | null;
+  reactions: Reaction[];
   /** Client-only: id used for optimistic rendering before the server answers. */
   clientId?: string;
+}
+
+export interface ReplyPreview {
+  id: string;
+  sender: { id: string; name: string };
+  kind: MessageDTO["kind"];
+  /** First ~160 characters of the text, or the sticker id. */
+  body: string;
+  fileName: string | null;
+}
+
+export interface Reaction {
+  emoji: string;
+  users: { id: string; name: string }[];
+}
+
+export type NotifyLevel = "all" | "mention" | "none";
+
+/** Presence data each open tab publishes. */
+export interface PresenceData {
+  state: "online" | "idle";
 }
 
 export interface RoomFileDTO extends FileDTO {
@@ -66,6 +93,8 @@ export type RealtimeEvent =
   | { type: "message.created"; message: MessageDTO }
   | { type: "message.updated"; message: MessageDTO }
   | { type: "message.deleted"; roomId: string; messageId: string }
+  | { type: "message.reactions"; roomId: string; messageId: string; reactions: Reaction[] }
+  | { type: "user.status"; userId: string; statusText: string | null }
   | { type: "room.added"; roomId: string }
   | { type: "room.updated"; roomId: string }
   | { type: "room.removed"; roomId: string }

@@ -1,10 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, Hash, Lock, Paperclip, Smile, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
+import { ArrowDown, Bell, BellOff, BellRing, Hash, Lock, Paperclip, Reply, Smile, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
 import { formatBytes, formatDay } from "@/lib/format";
-import type { MessageDTO, RoomSummary } from "@/lib/types";
+import type { MessageDTO, NotifyLevel, RoomSummary, UserLite } from "@/lib/types";
+import { api } from "@/lib/api";
+import { PRESENCE_LABEL } from "@/components/ui/avatar";
 import { Avatar } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/toasts";
 import { useChat } from "./context";
@@ -15,10 +17,11 @@ import { StickerPicker } from "./sticker-picker";
 
 const GROUP_MS = 5 * 60 * 1000;
 
-type Pending = { clientId: string; body: string; failed: boolean };
+type Pending = { clientId: string; body: string; failed: boolean; replyTo: MessageDTO | null };
 
 export function RoomView({ room }: { room: RoomSummary }) {
-  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, retryUpload, sendFiles, sendText, sendSticker, toggleFilePanel, filePanelOpen, openForward } = useChat();
+  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, retryUpload, sendFiles, sendText, sendSticker, toggleFilePanel, filePanelOpen, openForward, replyingTo, setReplyingTo, presenceOf, statusOf } = useChat();
+  const reply = replyingTo[room.id] ?? null;
   const toast = useToast();
   const list = messages[room.id];
   const roomUploads = uploads.filter((u) => u.roomId === room.id);
@@ -60,18 +63,19 @@ export function RoomView({ room }: { room: RoomSummary }) {
   }, [hasMore, loadOlder, room.id]);
 
   const send = useCallback(
-    async (body: string, clientId = crypto.randomUUID()) => {
+    async (body: string, replyTo: MessageDTO | null, clientId = crypto.randomUUID()) => {
       stick.current = true;
-      setPending((p) => [...p.filter((x) => x.clientId !== clientId), { clientId, body, failed: false }]);
+      setReplyingTo(room.id, null);
+      setPending((p) => [...p.filter((x) => x.clientId !== clientId), { clientId, body, failed: false, replyTo }]);
       try {
-        await sendText(room.id, body);
+        await sendText(room.id, body, replyTo?.id);
         setPending((p) => p.filter((x) => x.clientId !== clientId));
       } catch (err) {
         setPending((p) => p.map((x) => (x.clientId === clientId ? { ...x, failed: true } : x)));
         toast("error", err instanceof Error ? err.message : "Pesan gagal terkirim.");
       }
     },
-    [room.id, sendText, toast],
+    [room.id, sendText, toast, setReplyingTo],
   );
 
   // Shift+F forwards the newest file in this room.
@@ -115,14 +119,22 @@ export function RoomView({ room }: { room: RoomSummary }) {
     >
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-5">
         {room.isDirect && room.peer ? (
-          <Avatar id={room.peer.id} name={room.peer.name} size={28} />
+          <Avatar id={room.peer.id} name={room.peer.name} size={28} presence={presenceOf(room.peer.id)} />
         ) : (
           <Icon className="size-[18px] text-amethyst" aria-hidden />
         )}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[16px] font-semibold text-ink">{room.name}</h1>
-          {room.description && <p className="truncate text-[12px] text-ink-2">{room.description}</p>}
+          {room.isDirect && room.peer ? (
+            <PeerLine
+              presence={presenceOf(room.peer.id)}
+              status={statusOf(room.peer)}
+            />
+          ) : (
+            room.description && <p className="truncate text-[12px] text-ink-2">{room.description}</p>
+          )}
         </div>
+        <NotifyMenu room={room} />
         {!room.isDirect && (
           <button
             onClick={() => setMembersOpen(true)}
@@ -164,6 +176,16 @@ export function RoomView({ room }: { room: RoomSummary }) {
                     sender: me,
                     file: null,
                     forwardedFrom: null,
+                    replyTo: p.replyTo
+                      ? {
+                          id: p.replyTo.id,
+                          sender: { id: p.replyTo.sender.id, name: p.replyTo.sender.name },
+                          kind: p.replyTo.kind,
+                          body: p.replyTo.body.slice(0, 160),
+                          fileName: p.replyTo.file?.name ?? null,
+                        }
+                      : null,
+                    reactions: [],
                   }}
                   grouped={false}
                   animate
@@ -172,7 +194,7 @@ export function RoomView({ room }: { room: RoomSummary }) {
                 {p.failed && (
                   <div className="ml-14 flex items-center gap-2 text-[12px] text-danger">
                     Gagal terkirim.
-                    <button onClick={() => send(p.body, p.clientId)} className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
+                    <button onClick={() => send(p.body, p.replyTo, p.clientId)} className="inline-flex items-center gap-1 font-medium underline underline-offset-2">
                       <RotateCcw className="size-3" /> Kirim ulang
                     </button>
                     <button onClick={() => setPending((x) => x.filter((y) => y.clientId !== p.clientId))} className="text-ink-2 underline underline-offset-2">
@@ -250,10 +272,11 @@ export function RoomView({ room }: { room: RoomSummary }) {
         )}
       </AnimatePresence>
 
-      <Composer room={room} onSend={send} onSticker={async (id) => {
+      <Composer room={room} reply={reply} onCancelReply={() => setReplyingTo(room.id, null)} onSend={(body) => send(body, reply)} onSticker={async (id) => {
         stick.current = true;
+        setReplyingTo(room.id, null);
         try {
-          await sendSticker(room.id, id);
+          await sendSticker(room.id, id, reply?.id);
         } catch (err) {
           toast("error", err instanceof Error ? err.message : "Stiker gagal terkirim.");
         }
@@ -301,6 +324,7 @@ function MessageList({ list, openedAt }: { list: MessageDTO[]; openedAt: number 
           m.kind !== "system" &&
           prev.sender.id === m.sender.id &&
           !m.forwardedFrom &&
+          !m.replyTo &&
           new Date(m.createdAt).getTime() - new Date(prev.createdAt).getTime() < GROUP_MS;
         return (
           <Fragment key={m.id}>
@@ -350,13 +374,95 @@ function MessageSkeleton() {
   );
 }
 
+function PeerLine({ presence, status }: { presence: ReturnType<ReturnType<typeof useChat>["presenceOf"]>; status: string | null }) {
+  const parts = [presence ? PRESENCE_LABEL[presence] : null, status].filter(Boolean);
+  if (!parts.length) return null;
+  return <p className="truncate text-[12px] text-ink-2">{parts.join(" · ")}</p>;
+}
+
+const NOTIFY_OPTIONS: { v: NotifyLevel; label: string; hint: string }[] = [
+  { v: "all", label: "Semua pesan", hint: "Notifikasi untuk setiap pesan" },
+  { v: "mention", label: "Hanya mention", hint: "Saat @username atau @semua" },
+  { v: "none", label: "Bisukan", hint: "Tanpa notifikasi dan bunyi" },
+];
+
+function NotifyMenu({ room }: { room: RoomSummary }) {
+  const { setNotify } = useChat();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  // DMs always notify unless muted, so "mention" reads as "all" there.
+  const options = room.isDirect ? NOTIFY_OPTIONS.filter((o) => o.v !== "mention") : NOTIFY_OPTIONS;
+  const current = room.isDirect && room.notify === "mention" ? "all" : room.notify;
+  const Icon = current === "none" ? BellOff : current === "all" ? BellRing : Bell;
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Notifikasi: ${NOTIFY_OPTIONS.find((o) => o.v === current)?.label}`}
+        title="Notifikasi ruangan ini"
+        className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-expanded:bg-wash"
+      >
+        <Icon className="size-4" />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-10 z-20 w-[240px] rounded-xl border border-line bg-paper p-1 shadow-[0_8px_24px_-8px_rgba(45,36,54,0.25)]">
+          {options.map((o) => (
+            <button
+              key={o.v}
+              role="menuitemradio"
+              aria-checked={current === o.v}
+              onClick={async () => {
+                setOpen(false);
+                try {
+                  await setNotify(room.id, o.v);
+                } catch (err) {
+                  toast("error", err instanceof Error ? err.message : "Gagal menyimpan.");
+                }
+              }}
+              className="block w-full rounded-lg px-3 py-2 text-left hover:bg-wash aria-checked:bg-lavender/40"
+            >
+              <span className="block text-[14px] font-medium text-ink">{o.label}</span>
+              <span className="block text-[12px] text-ink-2">{o.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function replySnippet(m: { kind: MessageDTO["kind"]; body: string; fileName?: string | null }) {
+  if (m.kind === "sticker") return "Stiker";
+  if (m.fileName) return m.body ? `${m.fileName} · ${m.body}` : m.fileName;
+  return m.body;
+}
+
 function Composer({
   room,
+  reply,
+  onCancelReply,
   onSend,
   onSticker,
   onFiles,
 }: {
   room: RoomSummary;
+  reply: MessageDTO | null;
+  onCancelReply: () => void;
   onSend: (body: string) => void;
   onSticker: (id: string) => void;
   onFiles: (files: File[], caption: string) => void;
@@ -365,8 +471,9 @@ function Composer({
   const [stickersOpen, setStickersOpen] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const mention = useMentionPicker(room, text, input);
 
-  useEffect(() => input.current?.focus(), [room.id]);
+  useEffect(() => input.current?.focus(), [room.id, reply]);
 
   // Ctrl/Cmd+U opens the file picker.
   useEffect(() => {
@@ -396,7 +503,30 @@ function Composer({
   };
 
   return (
-    <div className="shrink-0 px-5 pb-5">
+    <div className="relative shrink-0 px-5 pb-5">
+      {reply && (
+        <div className="mb-[-6px] flex items-center gap-2 rounded-t-xl border border-b-0 border-line-strong bg-wash px-3 pb-3 pt-2 text-[13px]">
+          <Reply className="size-3.5 shrink-0 text-amethyst" aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-ink-2">
+            Membalas <span className="font-medium text-ink">{reply.sender.name}</span>:{" "}
+            {replySnippet({ kind: reply.kind, body: reply.body, fileName: reply.file?.name })}
+          </span>
+          <button
+            onClick={onCancelReply}
+            aria-label="Batal membalas"
+            className="grid size-6 place-items-center rounded-md text-ink-3 hover:bg-paper hover:text-ink"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
+      {mention.open && (
+        <MentionList
+          items={mention.items}
+          active={mention.active}
+          onPick={(u) => mention.pick(u, setText)}
+        />
+      )}
       <div className="relative flex items-end gap-2 rounded-xl border border-line-strong bg-paper p-2 transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
         <button
           onClick={() => fileInput.current?.click()}
@@ -443,11 +573,18 @@ function Composer({
           ref={input}
           rows={1}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            mention.track(e.target);
+          }}
+          onSelect={(e) => mention.track(e.currentTarget)}
           onKeyDown={(e) => {
+            if (mention.onKeyDown(e, setText)) return;
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
+            } else if (e.key === "Escape" && reply) {
+              onCancelReply();
             }
           }}
           onPaste={(e) => {
@@ -479,3 +616,101 @@ function Composer({
   );
 }
 
+
+type MentionItem = { id: string; name: string; username: string };
+
+const EVERYONE: MentionItem = { id: "@semua", name: "Semua anggota ruangan", username: "semua" };
+
+/** "@" autocomplete: suggests room members by name or username, plus @semua. */
+function useMentionPicker(room: RoomSummary, text: string, input: React.RefObject<HTMLTextAreaElement | null>) {
+  const [query, setQuery] = useState<{ q: string; start: number } | null>(null);
+  const [members, setMembers] = useState<MentionItem[] | null>(null);
+  const [active, setActive] = useState(0);
+  const loading = useRef(false);
+
+  const track = (el: HTMLTextAreaElement) => {
+    const upto = el.value.slice(0, el.selectionStart ?? el.value.length);
+    const m = upto.match(/(^|\s)@([\p{L}\d._-]{0,32})$/u);
+    if (!m) return setQuery(null);
+    setQuery({ q: m[2].toLowerCase(), start: upto.length - m[2].length - 1 });
+    setActive(0);
+    if (!members && !loading.current) {
+      loading.current = true;
+      api<{ members: (UserLite & { role: string })[] }>(`/api/rooms/${room.id}/members`)
+        .then((r) =>
+          setMembers(r.members.filter((u) => u.username).map((u) => ({ id: u.id, name: u.name, username: u.username! }))),
+        )
+        .catch(() => setMembers([]))
+        .finally(() => (loading.current = false));
+    }
+  };
+
+  const items = useMemo(() => {
+    if (!query) return [];
+    const list = [...(room.isDirect ? [] : [EVERYONE]), ...(members ?? [])];
+    return list
+      .filter((u) => u.username.startsWith(query.q) || u.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(query.q)))
+      .slice(0, 6);
+  }, [query, members, room.isDirect]);
+
+  const pick = (u: MentionItem, setText: (t: string) => void) => {
+    if (!query) return;
+    const el = input.current;
+    const caret = el?.selectionStart ?? text.length;
+    const next = `${text.slice(0, query.start)}@${u.username} ${text.slice(caret)}`;
+    setText(next);
+    setQuery(null);
+    const pos = query.start + u.username.length + 2;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(pos, pos);
+    });
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent, setText: (t: string) => void) => {
+    if (!query || !items.length) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => (a + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length);
+      return true;
+    }
+    if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      pick(items[active] ?? items[0], setText);
+      return true;
+    }
+    if (e.key === "Escape") {
+      setQuery(null);
+      return true;
+    }
+    return false;
+  };
+
+  return { open: Boolean(query && items.length), items, active, track, pick, onKeyDown };
+}
+
+function MentionList({ items, active, onPick }: { items: MentionItem[]; active: number; onPick: (u: MentionItem) => void }) {
+  return (
+    <ul
+      role="listbox"
+      aria-label="Sebut orang"
+      className="absolute bottom-full left-5 z-20 mb-1 w-[360px] overflow-hidden rounded-xl border border-line bg-paper p-1 shadow-[0_8px_24px_-8px_rgba(45,36,54,0.25)]"
+    >
+      {items.map((u, i) => (
+        <li key={u.id} role="option" aria-selected={i === active}>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onPick(u);
+            }}
+            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left ${i === active ? "bg-lavender/45" : "hover:bg-wash"}`}
+          >
+            <span className="text-[14px] font-medium text-ink">@{u.username}</span>
+            <span className="truncate text-[13px] text-ink-2">{u.name}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

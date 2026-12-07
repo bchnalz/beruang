@@ -12,7 +12,9 @@ sebagai fitur utama: kirim file ke ruangan, lalu teruskan ke ruangan lain
 | Database | Neon Postgres + Drizzle ORM (Postgres lokal untuk development) |
 | Auth | Better Auth (email + password) |
 | File | Vercel Blob **privat**, upload langsung dari browser, unduh lewat URL bertanda tangan 10 menit |
-| Realtime | Ably (pub/sub + presence) di balik `src/server/realtime.ts`; tanpa kunci Ably app memakai polling |
+| Realtime | Ably (pub/sub + presence status online) di balik `src/server/realtime.ts`; tanpa kunci Ably app memakai polling |
+| Notifikasi | Web Push (VAPID) lewat service worker `public/sw.js` |
+| Error | Sentry (opsional, aktif bila DSN diisi) |
 | UI | Desktop-first, panduan desain Impeccable (`.claude/skills/impeccable`), animasi dengan `motion` |
 
 ## Menjalankan secara lokal
@@ -35,8 +37,34 @@ biasa, jadi Postgres lokal bisa dipakai tanpa Neon. Upload file butuh
 2. Tambahkan integrasi **Neon** (Marketplace) → `DATABASE_URL` dan `DATABASE_URL_UNPOOLED` terisi otomatis.
 3. Buat store **Blob** dengan akses *private* → `BLOB_READ_WRITE_TOKEN` terisi otomatis.
 4. Tambahkan env: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (URL produksi), `ABLY_API_KEY`, `CRON_SECRET` (`openssl rand -hex 32`), opsional `MAX_UPLOAD_MB` + `NEXT_PUBLIC_MAX_UPLOAD_MB`, `FILE_RETENTION_DAYS`.
+   Opsional: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` untuk push notif (lihat di bawah) dan variabel `SENTRY_*` untuk pemantauan error.
 5. Jalankan migrasi sekali: `pnpm db:migrate` dengan `DATABASE_URL_UNPOOLED` produksi.
 6. Buat admin pertama: `pnpm admin:create <username> "<Nama>"` dengan env produksi. Perintah yang sama me-reset admin yang terkunci.
+
+## Push notifikasi
+
+Push membuat notifikasi tetap muncul walau tab Beruang ditutup (browser tetap harus berjalan).
+
+1. Buat kunci sekali saja: `pnpm push:keys`.
+2. Isi `VAPID_PUBLIC_KEY` dan `VAPID_PRIVATE_KEY` dari hasilnya, dan `VAPID_SUBJECT` dengan `mailto:` email admin.
+   Jangan ganti kunci setelah dipakai: semua langganan lama akan berhenti.
+3. Deploy. Setiap orang menyalakan push sendiri di menu status (klik nama di kiri bawah).
+
+Yang menerima push: lawan bicara DM, anggota ruangan dengan notifikasi "Semua pesan", dan yang di-@mention
+(atau `@semua`) kecuali yang mematikan notifikasi ruangan itu. Mode "Jangan ganggu" menahan semua push.
+
+## Pemantauan error (Sentry)
+
+Tanpa DSN, Sentry mati dan tidak mengirim apa pun.
+
+1. Buat akun di [sentry.io](https://sentry.io), lalu buat project dengan platform **Next.js**.
+2. Salin DSN dari *Project Settings → Client Keys (DSN)* ke `SENTRY_DSN` dan `NEXT_PUBLIC_SENTRY_DSN` (nilai sama).
+3. Agar stack trace terbaca (source map), isi juga `SENTRY_ORG`, `SENTRY_PROJECT`, dan `SENTRY_AUTH_TOKEN`
+   (*Settings → Auth Tokens*, scope `project:releases`). Tanpa ketiganya build tetap jalan, hanya tanpa upload source map.
+4. Opsional: `SENTRY_TRACES_SAMPLE_RATE` (mis. `0.1`) untuk data performa server. Default `0`.
+5. Redeploy.
+
+Yang dikirim hanya error dan stack trace. Isi pesan, nama file, cookie, header, dan IP tidak dikirim.
 
 ## Akun
 
@@ -58,6 +86,11 @@ CI (GitHub Actions) menjalankan lint, typecheck, migrasi, build, dan tes di seti
 
 - Ruangan publik/privat, pesan langsung (DM), undang anggota.
 - Chat realtime, indikator koneksi, pesan belum dibaca, notifikasi browser untuk DM dan @mention.
+- **Balas pesan** (kutipan bisa diklik untuk lompat ke pesan asli) dan **reaksi emoji**.
+- **Status online** (online, idle setelah 5 menit, offline), teks status, dan mode *Jangan ganggu*.
+- **Push notifikasi** saat tab tertutup; tingkat notifikasi per ruangan: semua, hanya mention, mati.
+- Autocomplete `@username` saat mengetik, plus `@semua` untuk seluruh ruangan.
+- Pemantauan error dengan Sentry (opsional).
 - Kirim file (maks. 500 MB default, bisa coba lagi bila gagal): tombol klip, Ctrl+U, tempel, atau tarik ke chat; tarik file ke ruangan mana pun di sidebar untuk langsung mengirim ke sana. Progress bar dan tombol batal.
 - **Teruskan file** ke banyak ruangan sekaligus (Shift+F untuk file terbaru), dengan animasi file "terbang" ke ruangan tujuan.
 - Panel file per ruangan dengan filter jenis dan urutan.

@@ -192,3 +192,17 @@ textarea {
 html[data-splash-seen] .splash {
   display: none;
 }
+
+/* A message jumped to from a reply quote. */
+.flash {
+  animation: flash 1.2s var(--ease-out);
+}
+@keyframes flash {
+  0%,
+  40% {
+    background-color: color-mix(in srgb, var(--lavender) 70%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
