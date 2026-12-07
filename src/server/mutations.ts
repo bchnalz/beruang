@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { del } from "@vercel/blob";
+import { deleteDriveFiles, driveIdOf, isDriveRef } from "./drive";
 import { db } from "@/db";
 import { files, messageReactions, messages, roomMembers, rooms, user } from "@/db/schema";
 import type { MessageDTO } from "@/lib/types";
@@ -375,7 +376,10 @@ export async function expireFiles(fileIds: string[]) {
   await db.update(files).set({ deletedAt: new Date() }).where(inArray(files.id, fileIds));
 }
 
-async function deleteBlobs(urls: string[]) {
+async function deleteBlobs(all: string[]) {
+  const drive = all.filter(isDriveRef);
+  if (drive.length) await deleteDriveFiles(drive.map(driveIdOf));
+  const urls = all.filter((u) => !isDriveRef(u));
   if (!urls.length || !process.env.BLOB_READ_WRITE_TOKEN) return;
   try {
     await del(urls);

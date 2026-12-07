@@ -11,7 +11,7 @@ sebagai fitur utama: kirim file ke ruangan, lalu teruskan ke ruangan lain
 | App | Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind CSS 4 |
 | Database | Neon Postgres + Drizzle ORM (Postgres lokal untuk development) |
 | Auth | Better Auth (username + kata sandi, akun dibuat admin) |
-| File | Vercel Blob **privat**, upload langsung dari browser, unduh lewat URL bertanda tangan 10 menit |
+| File | Google Drive admin (OAuth `drive.file`) atau Vercel Blob **privat**; unduhan selalu lewat cek akses ruangan |
 | Realtime | Ably (pub/sub + presence status online) di balik `src/server/realtime.ts`; tanpa kunci Ably app memakai polling |
 | Notifikasi | Web Push (VAPID) lewat service worker `public/sw.js` |
 | Error | Sentry (opsional, aktif bila DSN diisi) |
@@ -37,8 +37,8 @@ Yang wajib hanya **`DATABASE_URL`**.
 1. Di [console.neon.tech](https://console.neon.tech), buat project, lalu klik **Connect** dan salin connection string-nya.
 2. Di Vercel → project → **Settings → Environment Variables**, tambahkan `DATABASE_URL` dengan nilai tadi.
    (Atau pasang integrasi Neon dari Marketplace; variabelnya terisi sendiri.)
-3. Di Vercel → **Storage**, buat store **Blob** dengan akses *private* dan hubungkan ke project
-   (`BLOB_READ_WRITE_TOKEN` terisi sendiri). Tanpa ini chat jalan, tapi upload file tidak.
+3. Penyimpanan file: hubungkan **Google Drive** (lihat bagian di bawah), atau di Vercel → **Storage** buat store
+   **Blob** dengan akses *private* (`BLOB_READ_WRITE_TOKEN` terisi sendiri). Tanpa salah satunya chat jalan, tapi upload file tidak.
 4. **Redeploy.** Tabel dibuat otomatis saat build (`scripts/migrate.mjs`).
 5. Buka situsnya. Karena belum ada akun, Anda diarahkan ke **/setup** untuk membuat admin pertama
    (username dan kata sandi pilihan sendiri). Halaman ini tertutup begitu admin pertama ada.
@@ -59,6 +59,34 @@ membuat branch database terpisah untuk preview.
 
 Admin terkunci? `pnpm admin:create <username> "<Nama>"` dengan `DATABASE_URL` produksi membuat atau
 me-reset admin dan mencetak kata sandi sementara.
+
+## Simpan file di Google Drive
+
+File bisa disimpan di Google Drive milik admin (misalnya akun pribadi dengan kuota 1 TB) sebagai ganti
+Vercel Blob. Anggota tidak perlu akses Drive: unduhan tetap lewat Beruang dengan cek ruangan yang sama.
+Beruang hanya memakai izin `drive.file`, jadi aplikasi hanya melihat file yang ia buat di folder **Beruang**.
+
+Ganti `<domain>` dengan domain produksi, misalnya `beruang.vercel.app`.
+
+1. Buka [console.cloud.google.com](https://console.cloud.google.com), buat project baru (misalnya "Beruang").
+2. **APIs & Services → Library**, cari **Google Drive API**, klik **Enable**.
+3. **Google Auth Platform → Branding**: isi nama aplikasi, email dukungan, email developer,
+   homepage `https://<domain>`, dan privacy policy `https://<domain>/privasi`.
+4. **Google Auth Platform → Audience**: pilih **External**, lalu klik **Publish app** (status *In production*).
+   Jangan biarkan di *Testing*: di mode itu koneksi Drive kedaluwarsa setiap 7 hari.
+5. **Google Auth Platform → Data Access → Add or remove scopes**: centang
+   `https://www.googleapis.com/auth/drive.file`, simpan.
+6. **Google Auth Platform → Clients → Create client**: tipe **Web application**, tambahkan
+   **Authorized redirect URI** `https://<domain>/api/admin/drive/callback`. Salin **Client ID** dan **Client secret**.
+7. Di Vercel, tambahkan env `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET`, lalu redeploy.
+8. Masuk sebagai admin → **Admin → Penyimpanan → Hubungkan Google Drive**, pilih akun Google pemilik Drive,
+   izinkan. Bila muncul peringatan "Google belum memverifikasi aplikasi ini", klik **Lanjutan → Buka Beruang**
+   (aman: aplikasi ini milik Anda sendiri).
+
+Setelah terhubung, semua file baru masuk ke folder **Beruang** di Drive tersebut. File lama di Vercel Blob tetap
+bisa diunduh selama `BLOB_READ_WRITE_TOKEN` masih ada. Upload dikirim per potongan 4 MB lewat server dan unduhan
+di-stream lewat server, jadi batas 15 MB tetap berlaku. Jangan hapus atau pindahkan file di folder itu secara manual:
+pesan yang menunjuk ke file tersebut tidak bisa diunduh lagi.
 
 ## Push notifikasi
 
