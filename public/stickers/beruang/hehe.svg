@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <rect x="8" y="8" width="224" height="224" rx="56" fill="#fcf9f6" stroke="#7a6a8a" stroke-width="6" stroke-dasharray="14 10"/>
+  <circle cx="84" cy="70" r="20" fill="#9a6b4f"/><circle cx="156" cy="70" r="20" fill="#9a6b4f"/>
+  <circle cx="120" cy="104" r="50" fill="#b07a58"/>
+  <ellipse cx="120" cy="120" rx="22" ry="16" fill="#e9c9a8"/>
+  <circle cx="102" cy="96" r="6" fill="#2d2436"/><circle cx="138" cy="96" r="6" fill="#2d2436"/>
+  <ellipse cx="120" cy="113" rx="7" ry="5" fill="#2d2436"/>
+  <rect x="34" y="166" width="172" height="44" rx="22" fill="#E5C5CF"/>
+  <text x="120" y="196" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="24" font-weight="900" fill="#2d2436">Hehe</text>
+</svg>

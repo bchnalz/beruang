@@ -7,6 +7,7 @@ import { formatTime } from "@/lib/format";
 import type { MessageDTO } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
 import { FileCard } from "./file-card";
+import { getSticker } from "@/config/stickers";
 
 /** Highlight @mentions and turn URLs into links. */
 function RichText({ text }: { text: string }) {
@@ -27,6 +28,24 @@ function RichText({ text }: { text: string }) {
         ),
       )}
     </>
+  );
+}
+
+function StickerView({ id, animate }: { id: string; animate: boolean }) {
+  const s = getSticker(id);
+  if (!s) return <p className="text-[13px] italic text-ink-3">Stiker tidak tersedia</p>;
+  return (
+    <motion.img
+      src={s.src}
+      alt={`Stiker ${s.label}`}
+      title={s.label}
+      width={140}
+      height={140}
+      initial={animate ? { scale: 0.6, rotate: -6, opacity: 0 } : false}
+      animate={{ scale: 1, rotate: 0, opacity: 1 }}
+      transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+      className="mt-1 size-[140px] object-contain"
+    />
   );
 }
 
@@ -78,7 +97,9 @@ export const MessageItem = memo(function MessageItem({
             Diteruskan dari <span className="font-medium">{m.forwardedFrom.name}</span>
           </p>
         )}
-        {m.body && (
+        {m.kind === "sticker" ? (
+          <StickerView id={m.body} animate={animate} />
+        ) : m.body && (
           <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.5] text-ink">
             <RichText text={m.body} />
           </p>

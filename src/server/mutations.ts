@@ -134,6 +134,10 @@ export function postTextMessage(roomId: string, senderId: string, body: string) 
   return insertMessage({ roomId, senderId, kind: "text", body });
 }
 
+export function postStickerMessage(roomId: string, senderId: string, stickerId: string) {
+  return insertMessage({ roomId, senderId, kind: "sticker", body: stickerId });
+}
+
 export function postSystemMessage(roomId: string, senderId: string, body: string) {
   return insertMessage({ roomId, senderId, kind: "system", body });
 }

@@ -24,6 +24,7 @@ export interface ChatCtx {
   pulseRoomId: string | null;
   selectRoom: (id: string) => void;
   sendText: (roomId: string, body: string) => Promise<void>;
+  sendSticker: (roomId: string, stickerId: string) => Promise<void>;
   sendFiles: (roomId: string, files: File[], caption?: string) => void;
   dismissUpload: (key: string) => void;
   loadOlder: (roomId: string) => Promise<void>;

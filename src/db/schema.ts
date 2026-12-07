@@ -94,7 +94,7 @@ export const verification = pgTable("verification", {
 /* ------------------------------------------------------------------ */
 
 export const memberRole = pgEnum("member_role", ["owner", "admin", "member"]);
-export const messageKind = pgEnum("message_kind", ["text", "file", "system"]);
+export const messageKind = pgEnum("message_kind", ["text", "file", "system", "sticker"]);
 
 export const rooms = pgTable(
   "rooms",

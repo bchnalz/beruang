@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, Hash, Lock, Paperclip, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
+import { ArrowDown, Hash, Lock, Paperclip, Smile, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
 import { formatBytes, formatDay } from "@/lib/format";
 import type { MessageDTO, RoomSummary } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
@@ -11,13 +11,14 @@ import { useChat } from "./context";
 import { MessageItem } from "./message-item";
 import { FileGlyph } from "./file-card";
 import { MembersDialog } from "./members-dialog";
+import { StickerPicker } from "./sticker-picker";
 
 const GROUP_MS = 5 * 60 * 1000;
 
 type Pending = { clientId: string; body: string; failed: boolean };
 
 export function RoomView({ room }: { room: RoomSummary }) {
-  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, sendFiles, sendText, toggleFilePanel, filePanelOpen, openForward } = useChat();
+  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, sendFiles, sendText, sendSticker, toggleFilePanel, filePanelOpen, openForward } = useChat();
   const toast = useToast();
   const list = messages[room.id];
   const roomUploads = uploads.filter((u) => u.roomId === room.id);
@@ -238,7 +239,14 @@ export function RoomView({ room }: { room: RoomSummary }) {
         )}
       </AnimatePresence>
 
-      <Composer room={room} onSend={send} onFiles={(files, caption) => {
+      <Composer room={room} onSend={send} onSticker={async (id) => {
+        stick.current = true;
+        try {
+          await sendSticker(room.id, id);
+        } catch (err) {
+          toast("error", err instanceof Error ? err.message : "Stiker gagal terkirim.");
+        }
+      }} onFiles={(files, caption) => {
         stick.current = true;
         sendFiles(room.id, files, caption);
       }} />
@@ -334,13 +342,16 @@ function MessageSkeleton() {
 function Composer({
   room,
   onSend,
+  onSticker,
   onFiles,
 }: {
   room: RoomSummary;
   onSend: (body: string) => void;
+  onSticker: (id: string) => void;
   onFiles: (files: File[], caption: string) => void;
 }) {
   const [text, setText] = useState("");
+  const [stickersOpen, setStickersOpen] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -375,7 +386,7 @@ function Composer({
 
   return (
     <div className="shrink-0 px-5 pb-5">
-      <div className="flex items-end gap-2 rounded-xl border border-line-strong bg-paper p-2 transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
+      <div className="relative flex items-end gap-2 rounded-xl border border-line-strong bg-paper p-2 transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
         <button
           onClick={() => fileInput.current?.click()}
           aria-label="Lampirkan file"
@@ -384,6 +395,25 @@ function Composer({
         >
           <Paperclip className="size-[18px]" />
         </button>
+        <button
+          data-sticker-toggle
+          onClick={() => setStickersOpen((o) => !o)}
+          aria-label="Stiker"
+          aria-expanded={stickersOpen}
+          title="Stiker"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-expanded:bg-lavender/45 aria-expanded:text-ink"
+        >
+          <Smile className="size-[18px]" />
+        </button>
+        <StickerPicker
+          open={stickersOpen}
+          onClose={() => setStickersOpen(false)}
+          onPick={(id) => {
+            setStickersOpen(false);
+            onSticker(id);
+            input.current?.focus();
+          }}
+        />
         <input
           ref={fileInput}
           type="file"
@@ -419,7 +449,7 @@ function Composer({
           }}
           placeholder={`Tulis pesan ke ${room.name}`}
           aria-label={`Tulis pesan ke ${room.name}`}
-          className="max-h-[200px] min-h-9 flex-1 resize-none bg-transparent py-2 text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
+          className="max-h-[200px] min-h-9 flex-1 resize-none bg-transparent py-2 focus-visible:outline-none text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
         />
         <motion.button
           onClick={submit}

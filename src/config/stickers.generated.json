@@ -1,0 +1,51 @@
+{
+  "packs": [
+    {
+      "id": "beruang",
+      "name": "Beruang (sementara)",
+      "order": 1,
+      "stickers": [
+        {
+          "id": "beruang/hehe",
+          "src": "/stickers/beruang/hehe.svg",
+          "label": "hehe"
+        },
+        {
+          "id": "beruang/kirim",
+          "src": "/stickers/beruang/kirim.svg",
+          "label": "kirim"
+        },
+        {
+          "id": "beruang/makasih",
+          "src": "/stickers/beruang/makasih.svg",
+          "label": "makasih"
+        },
+        {
+          "id": "beruang/mantap",
+          "src": "/stickers/beruang/mantap.svg",
+          "label": "mantap"
+        },
+        {
+          "id": "beruang/oke",
+          "src": "/stickers/beruang/oke.svg",
+          "label": "oke"
+        },
+        {
+          "id": "beruang/otw",
+          "src": "/stickers/beruang/otw.svg",
+          "label": "otw"
+        },
+        {
+          "id": "beruang/siap",
+          "src": "/stickers/beruang/siap.svg",
+          "label": "siap"
+        },
+        {
+          "id": "beruang/tolong",
+          "src": "/stickers/beruang/tolong.svg",
+          "label": "tolong"
+        }
+      ]
+    }
+  ]
+}
