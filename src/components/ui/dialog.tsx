@@ -80,7 +80,7 @@ export function Dialog({
             exit={{ opacity: 0, y: 4, scale: 0.99, transition: { duration: 0.12 } }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+            <div className="flex items-center justify-between rounded-t-xl border-b border-lavender bg-header px-5 py-3.5">
               <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
               <button
                 data-close

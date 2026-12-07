@@ -15,7 +15,7 @@ async function Gate() {
 
 export default function ChangePasswordPage() {
   return (
-    <main className="grid min-h-full place-items-center px-6 py-16">
+    <main className="grid min-h-full place-items-center bg-[#d1bce4] px-6 py-16">
       <div className="w-full max-w-[400px]">
         <div className="mb-8 flex items-center gap-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}

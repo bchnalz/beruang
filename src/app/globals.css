@@ -14,7 +14,7 @@
 
   --ink: #2d2436;
   --ink-2: #5d5269;
-  --ink-3: #7d7288;
+  --ink-3: #6f6480;
 
   --amethyst: #7a6a8a;
   --amethyst-strong: #5f5070;
@@ -22,9 +22,17 @@
   --sage: #8aa3a3;
   --sage-ink: #3f5c5c;
   --apricot: #fba883;
-  --apricot-ink: #7d3a1c;
+  --apricot-ink: #6e3016;
   --dust: #e5c5cf;
   --danger: #a33b3b;
+
+  /* Fixed dark ink: stays dark inside the plum surface, where --ink flips. */
+  --night: #2d2436;
+  /* Coloured regions (client palette carrying whole areas, not just accents). */
+  --plum: #43364f; /* sidebar, from amethyst deepened for white-text contrast */
+  --header: #ddd0ea; /* lavender band over the chat */
+  --sage-wash: #e3ebe9; /* file panel */
+  --dust-ink: #8a4a62; /* sender-name tone from dust storm */
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -47,6 +55,11 @@
   --color-apricot-ink: var(--apricot-ink);
   --color-dust: var(--dust);
   --color-danger: var(--danger);
+  --color-night: var(--night);
+  --color-plum: var(--plum);
+  --color-header: var(--header);
+  --color-sage-wash: var(--sage-wash);
+  --color-dust-ink: var(--dust-ink);
   --font-sans: var(--font-ui);
   --ease-out-expo: var(--ease-out);
 }
@@ -205,4 +218,27 @@ html[data-splash-seen] .splash {
   100% {
     background-color: transparent;
   }
+}
+
+/*
+ * Plum surface (sidebar). Re-maps the neutral tokens inside it so every
+ * text-ink / bg-paper / border-line utility reads correctly on dark plum.
+ */
+.surface-plum {
+  --ink: #fbf6f1;
+  --ink-2: #e0d4ea;
+  --ink-3: #bfafcf;
+  --paper: #554566;
+  --wash: var(--plum);
+  --line: #5a4b69;
+  --line-strong: #6d5d7e;
+  --amethyst: var(--lavender);
+  background: var(--plum);
+  color: var(--ink);
+  scrollbar-color: #6d5d7e transparent;
+  --avatar-ring: var(--plum);
+}
+.surface-plum ::selection {
+  background: var(--lavender);
+  color: var(--night);
 }
