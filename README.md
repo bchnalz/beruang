@@ -91,7 +91,7 @@ CI (GitHub Actions) menjalankan lint, typecheck, migrasi, build, dan tes di seti
 - **Push notifikasi** saat tab tertutup; tingkat notifikasi per ruangan: semua, hanya mention, mati.
 - Autocomplete `@username` saat mengetik, plus `@semua` untuk seluruh ruangan.
 - Pemantauan error dengan Sentry (opsional).
-- Kirim file (maks. 500 MB default, bisa coba lagi bila gagal): tombol klip, Ctrl+U, tempel, atau tarik ke chat; tarik file ke ruangan mana pun di sidebar untuk langsung mengirim ke sana. Progress bar dan tombol batal.
+- Kirim file (maks. 15 MB default; file lebih besar diarahkan untuk dibagikan lewat link Google Drive, bisa coba lagi bila gagal): tombol klip, Ctrl+U, tempel, atau tarik ke chat; tarik file ke ruangan mana pun di sidebar untuk langsung mengirim ke sana. Progress bar dan tombol batal.
 - **Teruskan file** ke banyak ruangan sekaligus (Shift+F untuk file terbaru), dengan animasi file "terbang" ke ruangan tujuan.
 - Panel file per ruangan dengan filter jenis dan urutan.
 - Pencarian pesan dan nama file lintas ruangan (Ctrl+K), termasuk bergabung ke ruangan publik.

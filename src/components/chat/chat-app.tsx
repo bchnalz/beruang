@@ -15,6 +15,7 @@ import { Sidebar } from "./sidebar";
 import { RoomView } from "./room-view";
 import { FilePanel } from "./file-panel";
 import { ForwardDialog } from "./forward-dialog";
+import { DriveDialog, type TooLargeState } from "./drive-dialog";
 import { NewRoomDialog } from "./new-room-dialog";
 import { DirectDialog } from "./direct-dialog";
 import { CommandPalette } from "./command-palette";
@@ -70,6 +71,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   const [messages, setMessages] = useState<Record<string, MessageDTO[]>>({});
   const [hasMore, setHasMore] = useState<Record<string, boolean>>({});
   const [filePanelOpen, setFilePanelOpen] = useState(true);
+  const [tooLarge, setTooLarge] = useState<TooLargeState | null>(null);
   const [forward, setForward] = useState<{ file: FileDTO; fromRoomId: string; origin: DOMRect | null } | null>(null);
   const [dialog, setDialog] = useState<"new-room" | "direct" | "palette" | null>(null);
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -331,6 +333,12 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     meId: me.id,
     onSent: receive,
     onError: (t) => toast("error", t),
+    onTooLarge: (roomId, files) =>
+      setTooLarge({
+        roomId,
+        roomName: rooms.find((r) => r.id === roomId)?.name ?? "ruangan ini",
+        files: files.map((f) => ({ name: f.name, size: f.size })),
+      }),
   });
 
   const sendText = useCallback(
@@ -566,6 +574,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       </div>
 
       <ForwardDialog state={forward} onClose={() => setForward(null)} />
+      <DriveDialog state={tooLarge} onClose={() => setTooLarge(null)} onSend={(roomId, body) => sendText(roomId, body)} />
       <NewRoomDialog
         open={dialog === "new-room"}
         onClose={() => setDialog(null)}
