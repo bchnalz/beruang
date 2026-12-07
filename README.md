@@ -10,7 +10,7 @@ sebagai fitur utama: kirim file ke ruangan, lalu teruskan ke ruangan lain
 | --- | --- |
 | App | Next.js 16 (App Router, Cache Components) + TypeScript + Tailwind CSS 4 |
 | Database | Neon Postgres + Drizzle ORM (Postgres lokal untuk development) |
-| Auth | Better Auth (email + password) |
+| Auth | Better Auth (username + kata sandi, akun dibuat admin) |
 | File | Vercel Blob **privat**, upload langsung dari browser, unduh lewat URL bertanda tangan 10 menit |
 | Realtime | Ably (pub/sub + presence status online) di balik `src/server/realtime.ts`; tanpa kunci Ably app memakai polling |
 | Notifikasi | Web Push (VAPID) lewat service worker `public/sw.js` |
@@ -21,10 +21,9 @@ sebagai fitur utama: kirim file ke ruangan, lalu teruskan ke ruangan lain
 
 ```bash
 pnpm install
-cp .env.example .env.local      # isi DATABASE_URL, BETTER_AUTH_SECRET, dst.
-pnpm db:migrate                 # buat tabel
-pnpm admin:create admin "Nama Admin"   # admin pertama, cetak kata sandi sementara
-pnpm dev
+cp .env.example .env.local      # cukup isi DATABASE_URL
+pnpm db:migrate                 # buat tabel (juga otomatis saat pnpm build)
+pnpm dev                        # buka /setup untuk membuat admin pertama
 ```
 
 `DATABASE_URL` yang menunjuk ke `localhost` otomatis memakai driver `pg`
@@ -33,13 +32,33 @@ biasa, jadi Postgres lokal bisa dipakai tanpa Neon. Upload file butuh
 
 ## Deploy ke Vercel
 
-1. Import repo ini di Vercel.
-2. Tambahkan integrasi **Neon** (Marketplace) → `DATABASE_URL` dan `DATABASE_URL_UNPOOLED` terisi otomatis.
-3. Buat store **Blob** dengan akses *private* → `BLOB_READ_WRITE_TOKEN` terisi otomatis.
-4. Tambahkan env: `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `BETTER_AUTH_URL` (URL produksi), `ABLY_API_KEY`, `CRON_SECRET` (`openssl rand -hex 32`), opsional `MAX_UPLOAD_MB` + `NEXT_PUBLIC_MAX_UPLOAD_MB`, `FILE_RETENTION_DAYS`.
-   Opsional: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` untuk push notif (lihat di bawah) dan variabel `SENTRY_*` untuk pemantauan error.
-5. Jalankan migrasi sekali: `pnpm db:migrate` dengan `DATABASE_URL_UNPOOLED` produksi.
-6. Buat admin pertama: `pnpm admin:create <username> "<Nama>"` dengan env produksi. Perintah yang sama me-reset admin yang terkunci.
+Yang wajib hanya **`DATABASE_URL`**.
+
+1. Di [console.neon.tech](https://console.neon.tech), buat project, lalu klik **Connect** dan salin connection string-nya.
+2. Di Vercel → project → **Settings → Environment Variables**, tambahkan `DATABASE_URL` dengan nilai tadi.
+   (Atau pasang integrasi Neon dari Marketplace; variabelnya terisi sendiri.)
+3. Di Vercel → **Storage**, buat store **Blob** dengan akses *private* dan hubungkan ke project
+   (`BLOB_READ_WRITE_TOKEN` terisi sendiri). Tanpa ini chat jalan, tapi upload file tidak.
+4. **Redeploy.** Tabel dibuat otomatis saat build (`scripts/migrate.mjs`).
+5. Buka situsnya. Karena belum ada akun, Anda diarahkan ke **/setup** untuk membuat admin pertama
+   (username dan kata sandi pilihan sendiri). Halaman ini tertutup begitu admin pertama ada.
+
+Otomatis tanpa env tambahan: secret login diturunkan dari `DATABASE_URL`, URL situs diambil dari
+domain produksi Vercel, migrasi dari connection string pooled memakai host langsung Neon.
+
+Opsional:
+- `ABLY_API_KEY` untuk realtime instan (tanpa ini pesan datang lewat polling beberapa detik).
+- `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) bila ingin secret terpisah dari database. Mengubahnya membuat semua orang keluar.
+- `BETTER_AUTH_URL` bila memakai domain lain dari domain produksi Vercel.
+- `CRON_SECRET` (`openssl rand -hex 32`) untuk pembersihan harian, `FILE_RETENTION_DAYS`, `MAX_UPLOAD_MB` + `NEXT_PUBLIC_MAX_UPLOAD_MB`.
+- `VAPID_*` untuk push notif dan `SENTRY_*` untuk pemantauan error (lihat di bawah).
+
+Catatan: migrasi berjalan di setiap build, termasuk preview. Bila preview dan produksi memakai
+`DATABASE_URL` yang sama, preview ikut memigrasi database produksi. Integrasi Neon dari Marketplace
+membuat branch database terpisah untuk preview.
+
+Admin terkunci? `pnpm admin:create <username> "<Nama>"` dengan `DATABASE_URL` produksi membuat atau
+me-reset admin dan mencetak kata sandi sementara.
 
 ## Push notifikasi
 

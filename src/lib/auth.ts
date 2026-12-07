@@ -3,16 +3,44 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { USERNAME_PATTERN } from "@/lib/usernames";
 import { rateLimit } from "@/server/rate-limit";
 
 /**
+ * Signing secret. BETTER_AUTH_SECRET wins; without it, one is derived from
+ * DATABASE_URL so a deploy needs only the database URL. Anyone holding that URL
+ * already controls every account, so this adds no new exposure. Rotating the
+ * database password signs everyone out, which is the safe direction.
+ */
+function authSecret() {
+  const own = process.env.BETTER_AUTH_SECRET || process.env.AUTH_SECRET;
+  if (own) return own;
+  const db = process.env.DATABASE_URL;
+  if (!db) return undefined;
+  return createHash("sha256").update(`beruang-auth:${db}`).digest("base64url");
+}
+
+/** Public URL: BETTER_AUTH_URL, or the one Vercel provides for this deployment. */
+const vercelHost =
+  process.env.VERCEL_ENV === "production"
+    ? process.env.VERCEL_PROJECT_PRODUCTION_URL
+    : process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL;
+const baseURL = process.env.BETTER_AUTH_URL || (vercelHost ? `https://${vercelHost}` : undefined);
+const trustedOrigins = [process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL]
+  .filter(Boolean)
+  .map((h) => `https://${h}`);
+
+/**
  * Accounts are made by an admin (see /admin), never by sign-up. People sign
  * in with a username; email is optional and only kept for contact.
  */
 export const auth = betterAuth({
+  secret: authSecret(),
+  baseURL,
+  trustedOrigins,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
