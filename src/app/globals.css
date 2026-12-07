@@ -242,3 +242,59 @@ html[data-splash-seen] .splash {
   background: var(--lavender);
   color: var(--night);
 }
+
+/* ------------------------------------------------------------------ */
+/* Phone layout                                                        */
+/* ------------------------------------------------------------------ */
+.app-frame {
+  height: var(--app-h, 100dvh);
+}
+@media (max-width: 767px) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  /* iOS zooms into any field under 16 px; keep fields at 16 px on phones. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+/* Touch: no grey tap flash, no copy callout on long-pressed bubbles. */
+@media (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .no-callout {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+/* A message held down for its menu. */
+.msg-held {
+  background-color: color-mix(in srgb, var(--lavender) 45%, transparent);
+  transition: background-color 150ms var(--ease-out);
+}
+
+/* Splash on a portrait phone: stacked, like the client's original artwork. */
+@media (max-width: 640px) {
+  .splash-inner {
+    flex-direction: column;
+    gap: 20px;
+    text-align: center;
+  }
+  .splash-bear {
+    width: min(300px, 72vw);
+  }
+  .splash-copy {
+    width: min(300px, 80vw);
+  }
+  .splash-word {
+    font-size: 58px;
+  }
+  .splash-tag {
+    font-size: 17px;
+  }
+}

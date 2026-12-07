@@ -11,6 +11,9 @@ import type { MessageDTO } from "@/lib/types";
 import { Avatar, nameTone } from "@/components/ui/avatar";
 import { FileCard } from "./file-card";
 import { getSticker } from "@/config/stickers";
+import { MessageSheet } from "./message-sheet";
+import { useLongPress } from "./use-long-press";
+import { messagePerms } from "./message-perms";
 
 const TOKEN = /(https?:\/\/[^\s<>"]+|(?<![\p{L}\d_.@])@[a-z0-9][a-z0-9._-]*[a-z0-9_])/giu;
 
@@ -44,9 +47,6 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-const EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-
 const toolBtn = "grid size-7 place-items-center rounded-md text-ink-2 hover:bg-wash hover:text-ink";
 
 function MessageActions({ m, onEdit, mine }: { m: MessageDTO; onEdit: () => void; mine: boolean }) {
@@ -60,11 +60,10 @@ function MessageActions({ m, onEdit, mine }: { m: MessageDTO; onEdit: () => void
     return () => clearTimeout(t);
   }, [armed]);
   const [now] = useState(() => Date.now());
-  const canEdit = mine && (m.kind === "text" || m.kind === "file") && now - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS;
-  const canDelete = mine || isAdmin || (activeRoom?.role !== "member" && !activeRoom?.isDirect);
+  const { canEdit, canDelete } = messagePerms(m, mine, { isAdmin, activeRoom }, now);
   return (
     <div
-      className={`absolute -top-4 ${mine ? "right-full mr-1" : "left-full ml-1"} z-[2] items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5 shadow-[0_2px_8px_-4px_rgba(45,36,54,0.25)] group-focus-within:flex group-hover:flex ${picking ? "flex" : "hidden"}`}
+      className={`absolute -top-4 ${mine ? "right-full mr-1" : "left-full ml-1"} z-[2] items-center gap-0.5 rounded-lg border border-line bg-paper p-0.5 shadow-[0_2px_8px_-4px_rgba(45,36,54,0.25)] group-focus-within:flex group-hover:flex ${picking ? "flex" : "hidden"} pointer-coarse:hidden!`}
       onMouseLeave={() => setPicking(false)}
     >
       {picking ? (
@@ -266,7 +265,10 @@ export const MessageItem = memo(function MessageItem({
   pending?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const [held, setHeld] = useState(false);
   const { me } = useChat();
+  // Touch: hold a bubble for its menu (reply, react, copy, forward, edit, delete).
+  const longPress = useLongPress(() => !pending && !editing && setHeld(true));
   if (m.kind === "system") {
     return (
       <p className="py-1.5 text-center text-[12px] text-ink-3">
@@ -294,14 +296,15 @@ export const MessageItem = memo(function MessageItem({
       animate={{ opacity: pending ? 0.6 : 1, y: 0, scale: 1 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       id={pending ? undefined : `msg-${m.id}`}
-      className={`group relative flex gap-2 rounded-lg px-3 ${mine ? "flex-row-reverse" : ""} ${grouped ? "mt-0.5" : "mt-3"}`}
+      className={`group relative flex gap-2 rounded-lg px-3 ${mine ? "flex-row-reverse" : ""} ${grouped ? "mt-0.5" : "mt-3"} ${held ? "msg-held" : ""} max-md:rounded-none max-md:px-2.5 max-md:py-px`}
     >
       {!mine && (
         <div className="w-8 shrink-0 pt-0.5">{!grouped && <Avatar id={m.sender.id} name={m.sender.name} />}</div>
       )}
-      <div className={`flex min-w-0 max-w-[min(680px,78%)] flex-col ${mine ? "items-end" : "items-start"}`}>
+      <div className={`flex min-w-0 max-w-[min(680px,78%)] flex-col max-md:max-w-[84%] ${mine ? "items-end" : "items-start"}`}>
         <div
-          className={`relative min-w-[88px] max-w-full ${
+          {...longPress}
+          className={`relative min-w-[88px] max-w-full no-callout ${
             sticker
               ? ""
               : `${tone} rounded-2xl px-3 pb-1.5 pt-1.5 shadow-[0_1px_2px_rgba(45,36,54,0.16)] ${
@@ -349,6 +352,7 @@ export const MessageItem = memo(function MessageItem({
         </div>
         <Reactions m={m} />
       </div>
+      {held && <MessageSheet m={m} mine={mine} onClose={() => setHeld(false)} onEdit={() => setEditing(true)} />}
     </motion.div>
   );
 });

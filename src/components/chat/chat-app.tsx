@@ -21,6 +21,8 @@ import { DirectDialog } from "./direct-dialog";
 import { CommandPalette } from "./command-palette";
 import { FlightLayer } from "./flight-layer";
 import { EmptyState } from "./empty-state";
+import { isMobileNow } from "@/lib/use-media";
+import { useAppHeight } from "./use-app-height";
 
 const LAST_ROOM_KEY = "beruang:last-room";
 const POLL_MS = 4000;
@@ -93,6 +95,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     messagesRef.current = messages;
   });
   const selectRef = useRef<(id: string) => void>(() => {});
+  /** Opened from a push notification: on a phone, go straight into that room. */
+  const pushRoomRef = useRef<string | null>(null);
 
   const reloadRooms = useCallback(async () => {
     const { rooms } = await api<{ rooms: RoomSummary[] }>("/api/rooms");
@@ -107,6 +111,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     // eslint-disable-next-line react-hooks/set-state-in-effect
     reloadRooms()
       .then((list) => {
+        // On a phone the room list is the home screen; only a notification opens a room directly.
+        if (isMobileNow() && !pushRoomRef.current) return;
         const last = localStorage.getItem(LAST_ROOM_KEY);
         const pick = list.find((r) => r.id === last) ?? list[0];
         if (pick) selectRef.current(pick.id);
@@ -127,6 +133,12 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
 
   const selectRoom = useCallback(
     (roomId: string) => {
+      // Phone: opening a room is a history entry, so the system back gesture returns to the list.
+      if (isMobileNow()) {
+        const state = { beruangRoom: roomId };
+        if (window.history.state?.beruangRoom) window.history.replaceState(state, "");
+        else window.history.pushState(state, "");
+      }
       setActiveRoomId(roomId);
       activeRef.current = roomId;
       localStorage.setItem(LAST_ROOM_KEY, roomId);
@@ -140,6 +152,27 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   useEffect(() => {
     selectRef.current = selectRoom;
   });
+
+  /** Phone: back from a room to the room list. */
+  const closeRoom = useCallback(() => {
+    if (window.history.state?.beruangRoom) {
+      window.history.back(); // popstate below does the rest
+      return;
+    }
+    setActiveRoomId(null);
+    activeRef.current = null;
+    setFilePanelOpen(false);
+  }, []);
+  useEffect(() => {
+    const onPop = () => {
+      if (!isMobileNow() || !activeRef.current || window.history.state?.beruangRoom) return;
+      setActiveRoomId(null);
+      activeRef.current = null;
+      setFilePanelOpen(false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   const loadOlder = useCallback(async (roomId: string) => {
     const first = messages[roomId]?.[0];
@@ -232,6 +265,11 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       });
       const list = await reloadRooms();
       if (activeRef.current === roomId) {
+        if (isMobileNow()) {
+          setActiveRoomId(null);
+          activeRef.current = null;
+          return;
+        }
         const next = list[0];
         if (next) selectRef.current(next.id);
         else setActiveRoomId(null);
@@ -401,6 +439,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       url.searchParams.delete("room");
       window.history.replaceState(null, "", url.pathname + url.search);
       localStorage.setItem(LAST_ROOM_KEY, room);
+      pushRoomRef.current = room;
     }
     if (!("serviceWorker" in navigator)) return;
     const onMsg = (e: MessageEvent) => {
@@ -511,6 +550,13 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     return () => window.removeEventListener("pointerdown", ask);
   }, []);
 
+  // Register the worker on load too (not only when push is turned on), so the app can be installed.
+  useEffect(() => {
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+  }, []);
+
+  useAppHeight();
+
   const activeRoom = rooms.find((r) => r.id === activeRoomId) ?? null;
 
   const ctx: ChatCtx = useMemo(
@@ -546,22 +592,29 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       dismissUpload: uploads.dismiss,
       retryUpload: uploads.retry,
       loadOlder,
-      openForward: (file, fromRoomId, origin) => setForward({ file, fromRoomId, origin }),
+      openForward: (file, fromRoomId, origin) => {
+        // Phone: the file sheet steps aside for the forward dialog.
+        if (isMobileNow()) setFilePanelOpen(false);
+        setForward({ file, fromRoomId, origin });
+      },
       toggleFilePanel: () => setFilePanelOpen((o) => !o),
+      closeFilePanel: () => setFilePanelOpen(false),
+      closeRoom,
       openNewRoom: () => setDialog("new-room"),
       openPalette: () => setDialog("palette"),
       openDirect: () => setDialog("direct"),
       reloadRooms: async () => void (await reloadRooms()),
       launchFlights,
     }),
-    [me, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, toggleReaction, replyingTo, setNotify, presenceOf, statusOf, myStatus, setMyStatus, pushState, togglePush, loadOlder, reloadRooms, launchFlights],
+    [me, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, toggleReaction, replyingTo, setNotify, presenceOf, statusOf, myStatus, setMyStatus, pushState, togglePush, loadOlder, reloadRooms, launchFlights, closeRoom],
   );
 
   return (
     <Chat.Provider value={ctx}>
-      <div className="flex h-dvh min-w-[840px] overflow-hidden bg-cream">
-        <Sidebar connection={connection} />
-        <main className="flex min-w-0 flex-1">
+      {/* Desktop: three columns. Phone: the room list, or one room, full screen. */}
+      <div className="app-frame flex overflow-hidden bg-cream md:min-w-[840px]">
+        <Sidebar connection={connection} hiddenOnMobile={!!activeRoom} />
+        <main className={`min-w-0 flex-1 ${activeRoom ? "flex" : "hidden md:flex"}`}>
           {activeRoom ? (
             <>
               <RoomView key={activeRoom.id} room={activeRoom} />

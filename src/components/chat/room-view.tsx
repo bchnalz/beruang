@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, Bell, BellOff, BellRing, Hash, Lock, Paperclip, Reply, Smile, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
+import { ArrowDown, ChevronLeft, Bell, BellOff, BellRing, Hash, Lock, Paperclip, Reply, Smile, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
 import { formatBytes, formatDay } from "@/lib/format";
 import type { MessageDTO, NotifyLevel, RoomSummary, UserLite } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -14,13 +14,14 @@ import { MessageItem } from "./message-item";
 import { FileGlyph } from "./file-card";
 import { MembersDialog } from "./members-dialog";
 import { StickerPicker } from "./sticker-picker";
+import { isCoarseNow } from "@/lib/use-media";
 
 const GROUP_MS = 5 * 60 * 1000;
 
 type Pending = { clientId: string; body: string; failed: boolean; replyTo: MessageDTO | null };
 
 export function RoomView({ room }: { room: RoomSummary }) {
-  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, retryUpload, sendFiles, sendText, sendSticker, toggleFilePanel, filePanelOpen, openForward, replyingTo, setReplyingTo, presenceOf, statusOf } = useChat();
+  const { me, messages, hasMore, loadOlder, uploads, dismissUpload, retryUpload, sendFiles, sendText, sendSticker, toggleFilePanel, filePanelOpen, openForward, replyingTo, setReplyingTo, presenceOf, statusOf, closeRoom } = useChat();
   const reply = replyingTo[room.id] ?? null;
   const toast = useToast();
   const list = messages[room.id];
@@ -117,14 +118,21 @@ export function RoomView({ room }: { room: RoomSummary }) {
         }
       }}
     >
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-lavender bg-header px-5">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-lavender bg-header px-5 max-md:box-content max-md:gap-1.5 max-md:px-1.5 max-md:pt-[env(safe-area-inset-top)]">
+        <button
+          onClick={closeRoom}
+          aria-label="Kembali ke daftar ruangan"
+          className="grid size-10 shrink-0 place-items-center rounded-full text-ink active:bg-lavender md:hidden"
+        >
+          <ChevronLeft className="size-6" />
+        </button>
         {room.isDirect && room.peer ? (
           <Avatar id={room.peer.id} name={room.peer.name} size={28} presence={presenceOf(room.peer.id)} />
         ) : (
-          <span className="grid size-8 place-items-center rounded-lg bg-amethyst text-white"><Icon className="size-4" aria-hidden /></span>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-amethyst text-white max-md:size-9"><Icon className="size-4" aria-hidden /></span>
         )}
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[16px] font-semibold text-ink">{room.name}</h1>
+        <div className="min-w-0 flex-1 max-md:pl-1">
+          <h1 className="truncate text-[16px] font-semibold text-ink max-md:text-[17px]">{room.name}</h1>
           {room.isDirect && room.peer ? (
             <PeerLine
               presence={presenceOf(room.peer.id)}
@@ -138,22 +146,24 @@ export function RoomView({ room }: { room: RoomSummary }) {
         {!room.isDirect && (
           <button
             onClick={() => setMembersOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink"
+            aria-label="Anggota"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink max-md:size-10 max-md:justify-center max-md:rounded-full max-md:px-0"
           >
-            <UserPlus className="size-4" aria-hidden /> Anggota
+            <UserPlus className="size-4 max-md:size-5" aria-hidden /> <span className="max-md:hidden">Anggota</span>
           </button>
         )}
         <button
           onClick={toggleFilePanel}
           aria-pressed={filePanelOpen}
           title="Panel file (Ctrl+.)"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-pressed:bg-amethyst aria-pressed:text-white"
+          aria-label="File ruangan"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-pressed:bg-amethyst aria-pressed:text-white max-md:h-10 max-md:rounded-full max-md:bg-sage/30 max-md:px-3 max-md:text-sage-ink"
         >
-          <PanelRight className="size-4" aria-hidden /> File
+          <PanelRight className="size-4 max-md:hidden" aria-hidden /> File
         </button>
       </header>
 
-      <div ref={scroller} onScroll={onScroll} className="relative flex-1 overflow-y-auto px-2 pb-4 pt-2">
+      <div ref={scroller} onScroll={onScroll} className="relative flex-1 overflow-y-auto overscroll-contain px-2 pb-4 pt-2 max-md:px-0">
         {!list ? (
           <MessageSkeleton />
         ) : (
@@ -215,7 +225,7 @@ export function RoomView({ room }: { room: RoomSummary }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, transition: { duration: 0.12 } }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="ml-14 mt-2 flex w-[380px] items-center gap-3 rounded-xl border border-line bg-cream/60 p-2.5"
+              className="ml-14 mt-2 flex w-[380px] max-w-[calc(100%-4.5rem)] items-center gap-3 rounded-xl border border-line bg-cream/60 p-2.5 max-md:ml-auto max-md:mr-3 max-md:max-w-[85%]"
             >
               <FileGlyph file={{ contentType: "", name: u.name }} />
               <div className="min-w-0 flex-1">
@@ -265,7 +275,7 @@ export function RoomView({ room }: { room: RoomSummary }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8, transition: { duration: 0.12 } }}
             onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" })}
-            className="absolute bottom-24 right-6 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-paper px-3 text-[13px] font-medium text-ink shadow-[0_4px_12px_-4px_rgba(45,36,54,0.2)]"
+            className="absolute bottom-24 right-6 inline-flex max-md:bottom-20 max-md:right-3 h-8 items-center gap-1.5 rounded-full border border-line bg-paper px-3 text-[13px] font-medium text-ink shadow-[0_4px_12px_-4px_rgba(45,36,54,0.2)]"
           >
             <ArrowDown className="size-3.5" /> Pesan terbaru
           </motion.button>
@@ -345,8 +355,8 @@ function MessageList({ list, openedAt }: { list: MessageDTO[]; openedAt: number 
 
 function RoomIntro({ room, empty }: { room: RoomSummary; empty: boolean }) {
   return (
-    <div className="px-4 pb-4 pt-10">
-      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-amethyst-strong">
+    <div className="px-4 pb-4 pt-10 max-md:pt-6">
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-amethyst-strong max-md:text-[19px]">
         {room.isDirect ? room.name : `Selamat datang di ${room.name}`}
       </h2>
       <p className="mt-1 max-w-[60ch] text-[14px] text-ink-2">
@@ -415,12 +425,12 @@ function NotifyMenu({ room }: { room: RoomSummary }) {
         aria-expanded={open}
         aria-label={`Notifikasi: ${NOTIFY_OPTIONS.find((o) => o.v === current)?.label}`}
         title="Notifikasi ruangan ini"
-        className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-expanded:bg-lavender"
+        className="grid size-8 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-expanded:bg-lavender max-md:size-10 max-md:rounded-full"
       >
         <Icon className="size-4" />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-10 z-20 w-[240px] rounded-xl border border-line bg-paper p-1 shadow-[0_8px_24px_-8px_rgba(45,36,54,0.25)]">
+        <div role="menu" className="absolute right-0 top-10 z-20 w-[240px] max-md:top-12 rounded-xl border border-line bg-paper p-1 shadow-[0_8px_24px_-8px_rgba(45,36,54,0.25)]">
           {options.map((o) => (
             <button
               key={o.v}
@@ -473,7 +483,10 @@ function Composer({
   const fileInput = useRef<HTMLInputElement>(null);
   const mention = useMentionPicker(room, text, input);
 
-  useEffect(() => input.current?.focus(), [room.id, reply]);
+  // Phones: opening a room must not throw up the keyboard; replying does focus.
+  useEffect(() => {
+    if (!isCoarseNow() || reply) input.current?.focus();
+  }, [room.id, reply]);
 
   // Ctrl/Cmd+U opens the file picker.
   useEffect(() => {
@@ -503,9 +516,9 @@ function Composer({
   };
 
   return (
-    <div className="relative shrink-0 px-5 pb-5">
+    <div className="relative shrink-0 px-5 pb-5 max-md:px-2 max-md:pb-[max(8px,env(safe-area-inset-bottom))]">
       {reply && (
-        <div className="mb-[-6px] flex items-center gap-2 rounded-t-xl border border-b-0 border-line-strong bg-wash px-3 pb-3 pt-2 text-[13px]">
+        <div className="mb-[-6px] flex items-center gap-2 rounded-t-xl border border-b-0 border-line-strong bg-wash px-3 pb-3 pt-2 text-[13px] max-md:mx-1 max-md:rounded-t-2xl">
           <Reply className="size-3.5 shrink-0 text-amethyst" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-ink-2">
             Membalas <span className="font-medium text-ink">{reply.sender.name}</span>:{" "}
@@ -514,7 +527,7 @@ function Composer({
           <button
             onClick={onCancelReply}
             aria-label="Batal membalas"
-            className="grid size-6 place-items-center rounded-md text-ink-3 hover:bg-paper hover:text-ink"
+            className="grid size-6 shrink-0 place-items-center max-md:size-8 rounded-md text-ink-3 hover:bg-paper hover:text-ink"
           >
             <X className="size-3.5" />
           </button>
@@ -527,12 +540,12 @@ function Composer({
           onPick={(u) => mention.pick(u, setText)}
         />
       )}
-      <div className="relative flex items-end gap-2 rounded-xl border border-amethyst/35 bg-paper p-2 shadow-[0_1px_2px_rgba(45,36,54,0.05)] transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
+      <div className="relative flex items-end gap-2 rounded-xl border border-amethyst/35 bg-paper p-2 max-md:gap-0.5 max-md:rounded-[22px] max-md:p-1 shadow-[0_1px_2px_rgba(45,36,54,0.05)] transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
         <button
           onClick={() => fileInput.current?.click()}
           aria-label="Lampirkan file"
           title="Lampirkan file (Ctrl+U)"
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink max-md:size-10 max-md:rounded-full"
         >
           <Paperclip className="size-[18px]" />
         </button>
@@ -542,7 +555,7 @@ function Composer({
           aria-label="Stiker"
           aria-expanded={stickersOpen}
           title="Stiker"
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-expanded:bg-lavender/45 aria-expanded:text-ink"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-expanded:bg-lavender/45 aria-expanded:text-ink max-md:size-10 max-md:rounded-full"
         >
           <Smile className="size-[18px]" />
         </button>
@@ -580,7 +593,8 @@ function Composer({
           onSelect={(e) => mention.track(e.currentTarget)}
           onKeyDown={(e) => {
             if (mention.onKeyDown(e, setText)) return;
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            // On a touch keyboard Enter is a new line; the send button sends (as in WhatsApp).
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !isCoarseNow()) {
               e.preventDefault();
               submit();
             } else if (e.key === "Escape" && reply) {
@@ -596,20 +610,21 @@ function Composer({
             }
           }}
           placeholder={`Tulis pesan ke ${room.name}`}
+          enterKeyHint="enter"
           aria-label={`Tulis pesan ke ${room.name}`}
-          className="max-h-[200px] min-h-9 flex-1 resize-none bg-transparent py-2 focus-visible:outline-none text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
+          className="max-h-[200px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 max-md:max-h-[132px] max-md:px-1 focus-visible:outline-none text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"
         />
         <motion.button
           onClick={submit}
           disabled={!text.trim()}
           aria-label="Kirim"
           whileTap={{ scale: 0.92 }}
-          className="grid size-9 shrink-0 place-items-center rounded-lg bg-amethyst text-white transition-colors hover:bg-amethyst-strong disabled:bg-line disabled:text-ink-3"
+          className="grid size-9 shrink-0 place-items-center rounded-lg bg-amethyst text-white transition-colors hover:bg-amethyst-strong disabled:bg-line disabled:text-ink-3 max-md:size-10 max-md:rounded-full"
         >
           <SendHorizontal className="size-[18px]" />
         </motion.button>
       </div>
-      <p className="mt-1.5 px-1 text-[12px] text-ink-3">
+      <p className="mt-1.5 px-1 text-[12px] text-ink-3 max-md:hidden">
         Enter untuk kirim, Shift+Enter baris baru. Tempel atau tarik file untuk mengirimnya.
       </p>
     </div>
@@ -694,7 +709,7 @@ function MentionList({ items, active, onPick }: { items: MentionItem[]; active: 
     <ul
       role="listbox"
       aria-label="Sebut orang"
-      className="absolute bottom-full left-5 z-20 mb-1 w-[360px] overflow-hidden rounded-xl border border-line bg-paper p-1 shadow-[0_8px_24px_-8px_rgba(45,36,54,0.25)]"
+      className="absolute bottom-full left-5 z-20 mb-1 w-[360px] max-w-[calc(100%-1rem)] overflow-hidden max-md:left-2 rounded-xl border border-line bg-paper p-1 shadow-[0_8px_24px_-8px_rgba(45,36,54,0.25)]"
     >
       {items.map((u, i) => (
         <li key={u.id} role="option" aria-selected={i === active}>

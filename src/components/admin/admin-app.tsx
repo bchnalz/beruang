@@ -54,32 +54,32 @@ function AdminShell({ appName, meId }: { appName: string; meId: string }) {
   return (
     <div className="min-h-dvh bg-cream">
       <header className="sticky top-0 z-10 border-b border-line bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-6">
+        <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-6 max-md:box-content max-md:gap-2 max-md:px-3 max-md:pt-[env(safe-area-inset-top)]">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[14px] text-ink-2 transition-colors hover:bg-wash hover:text-ink"
           >
-            <ArrowLeft className="size-4" aria-hidden /> Kembali ke chat
+            <ArrowLeft className="size-4" aria-hidden /> <span className="max-md:hidden">Kembali ke chat</span><span className="md:hidden">Chat</span>
           </Link>
           <h1 className="flex items-center gap-2 text-[16px] font-semibold text-ink">
             <ShieldCheck className="size-4 text-amethyst" aria-hidden /> Admin {appName}
           </h1>
         </div>
-        <nav className="mx-auto flex max-w-[1180px] gap-1 px-6" role="tablist" aria-label="Bagian admin">
+        <nav className="mx-auto flex max-w-[1180px] gap-1 px-6 max-md:overflow-x-auto max-md:px-2" role="tablist" aria-label="Bagian admin">
           {TABS.map((t) => (
             <button
               key={t.id}
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className="-mb-px border-b-2 border-transparent px-3 py-2.5 text-[14px] font-medium text-ink-2 transition-colors hover:text-ink aria-selected:border-amethyst aria-selected:text-ink"
+              className="-mb-px shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-[14px] font-medium text-ink-2 transition-colors hover:text-ink aria-selected:border-amethyst aria-selected:text-ink"
             >
               {t.label}
             </button>
           ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-[1180px] px-6 py-6">
+      <main className="mx-auto max-w-[1180px] px-6 py-6 max-md:px-3 max-md:py-4 max-md:pb-[max(16px,env(safe-area-inset-bottom))]">
         {tab === "users" && <UsersTab meId={meId} />}
         {tab === "import" && <ImportTab onDone={() => setTab("users")} />}
         {tab === "rooms" && <RoomsTab />}
@@ -162,8 +162,8 @@ function UsersTab({ meId }: { meId: string }) {
 
   return (
     <section>
-      <div className="mb-4 flex items-center gap-3">
-        <div className="relative w-[320px]">
+      <div className="mb-4 flex items-center gap-3 max-md:flex-wrap">
+        <div className="relative w-[320px] max-md:w-full">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
           <input
             value={q}
@@ -181,8 +181,8 @@ function UsersTab({ meId }: { meId: string }) {
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-line bg-paper">
-        <table className="w-full text-left text-[14px]">
+      <div className="overflow-hidden rounded-xl border border-line bg-paper max-md:overflow-x-auto">
+        <table className="w-full text-left text-[14px] max-md:min-w-[720px]">
           <thead className="border-b border-line bg-wash/60 text-[12px] uppercase tracking-wide text-ink-2">
             <tr>
               <th className="px-4 py-2.5 font-medium">Nama</th>
@@ -675,8 +675,8 @@ function ImportTab({ onDone }: { onDone: () => void }) {
 
 function ResultTable({ results }: { results: ImportResult[] }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-paper">
-      <table className="w-full text-left text-[14px]">
+    <div className="overflow-hidden rounded-xl border border-line bg-paper max-md:overflow-x-auto">
+      <table className="w-full text-left text-[14px] max-md:min-w-[720px]">
         <thead className="bg-wash text-[12px] text-ink-2">
           <tr>
             <th className="px-4 py-2 font-medium">Username</th>
@@ -743,8 +743,8 @@ function RoomsTab() {
           ? `${data.rooms.length} ruangan · ${data.storage.files} file tersimpan · ${formatBytes(data.storage.bytes)} terpakai`
           : "Memuat…"}
       </p>
-      <div className="overflow-hidden rounded-xl border border-line bg-paper">
-        <table className="w-full text-left text-[14px]">
+      <div className="overflow-hidden rounded-xl border border-line bg-paper max-md:overflow-x-auto">
+        <table className="w-full text-left text-[14px] max-md:min-w-[720px]">
           <thead className="border-b border-line bg-wash/60 text-[12px] uppercase tracking-wide text-ink-2">
             <tr>
               <th className="px-4 py-2.5 font-medium">Ruangan</th>
