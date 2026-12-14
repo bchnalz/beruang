@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { account, user } from "@/db/schema";
 import { USERNAME_PATTERN, normalizeUsername, placeholderEmail } from "@/lib/usernames";
 import { HttpError, badRequest } from "./http";
+import { passwordProblem } from "@/lib/passwords";
 
 /** True until the first account exists: only then is /setup open. */
 export async function needsSetup() {
@@ -24,7 +25,8 @@ export async function createFirstAdmin(input: { username: string; name: string; 
     throw badRequest("Username 3–32 karakter: huruf kecil, angka, titik, strip, atau garis bawah.");
   }
   if (!name) throw badRequest("Nama wajib diisi.");
-  if (input.password.length < 8 || input.password.length > 128) throw badRequest("Kata sandi minimal 8 karakter.");
+  const weak = passwordProblem(input.password, username);
+  if (weak) throw badRequest(weak);
 
   const hash = await hashPassword(input.password);
   const id = crypto.randomUUID();

@@ -96,6 +96,7 @@ function AdminShell({ appName, meId }: { appName: string; meId: string }) {
 
 function statusOf(u: AdminUser) {
   if (u.deactivatedAt) return { label: "Nonaktif", cls: "bg-wash text-ink-3" };
+  if (u.loginLocked) return { label: "Terkunci", cls: "bg-apricot/25 text-apricot-ink" };
   if (u.mustChangePassword) return { label: "Belum ganti sandi", cls: "bg-apricot/25 text-apricot-ink" };
   return { label: "Aktif", cls: "bg-sage/20 text-sage-ink" };
 }
@@ -149,6 +150,12 @@ function UsersTab({ meId }: { meId: string }) {
         method: "POST",
       });
       setCredential({ username: u.username ?? "", name: u.name, password });
+    });
+
+  const unlock = (u: AdminUser) =>
+    act(u, "unlock", async () => {
+      await api(`/api/admin/users/${u.id}/unlock`, { method: "POST" });
+      toast("ok", `${u.name} bisa masuk lagi`);
     });
 
   const patch = (u: AdminUser, key: string, body: Record<string, unknown>, ok: string) =>
@@ -228,6 +235,17 @@ function UsersTab({ meId }: { meId: string }) {
                   </td>
                   <td className="px-4 py-2.5">
                     <div className="flex justify-end gap-1">
+                      {u.loginLocked && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={busy === `${u.id}:unlock`}
+                          onClick={() => unlock(u)}
+                          title="Terlalu banyak percobaan masuk yang gagal. Buka agar bisa masuk lagi."
+                        >
+                          Buka kunci
+                        </Button>
+                      )}
                       <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>
                         Ubah
                       </Button>
@@ -811,6 +829,7 @@ const ACTION_LABEL: Record<string, string> = {
   "user.create": "membuat akun",
   "user.import": "mengimpor akun",
   "user.reset_password": "me-reset kata sandi",
+  "user.unlock": "membuka kunci login",
   "user.deactivate": "menonaktifkan",
   "user.activate": "mengaktifkan",
   "user.role": "mengubah peran",

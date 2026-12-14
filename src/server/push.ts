@@ -29,10 +29,14 @@ export interface PushPayload {
   tag: string;
 }
 
+/**
+ * What the lock screen shows. Never the message text or file name: phones lie
+ * on desks in wards, and the content may be about a patient. Open the app to read.
+ */
 function previewOf(m: MessageDTO) {
-  if (m.file) return `${m.forwardedFrom ? "Meneruskan" : "Mengirim"} file: ${m.file.name}`;
+  if (m.file) return m.forwardedFrom ? "Meneruskan file" : "Mengirim file";
   if (m.kind === "sticker") return "Mengirim stiker";
-  return m.body.slice(0, 160);
+  return "Pesan baru";
 }
 
 /**

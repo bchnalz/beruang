@@ -6,6 +6,7 @@ export type AuditAction =
   | "user.create"
   | "user.import"
   | "user.reset_password"
+  | "user.unlock"
   | "user.deactivate"
   | "user.activate"
   | "user.role"

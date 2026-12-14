@@ -49,8 +49,8 @@ export function SetupForm() {
           pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,31}"
           hint="3–32 karakter: huruf kecil, angka, titik, strip, garis bawah."
         />
-        <Field label="Kata sandi" name="password" type="password" autoComplete="new-password" minLength={8} required />
-        <Field label="Ulangi kata sandi" name="confirm" type="password" autoComplete="new-password" minLength={8} required />
+        <Field label="Kata sandi" name="password" type="password" autoComplete="new-password" minLength={10} required />
+        <Field label="Ulangi kata sandi" name="confirm" type="password" autoComplete="new-password" minLength={10} required />
         {error && (
           <p role="alert" className="text-[14px] text-danger">
             {error}

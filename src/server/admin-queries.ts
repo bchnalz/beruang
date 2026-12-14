@@ -3,6 +3,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, rooms, user } from "@/db/schema";
 import { isPlaceholderEmail } from "@/lib/usernames";
+import { loginLockedUsernames } from "./rate-limit";
 
 export interface AdminUser {
   id: string;
@@ -15,6 +16,8 @@ export interface AdminUser {
   createdAt: string;
   lastActiveAt: string | null;
   roomCount: number;
+  /** Too many failed sign-ins: locked until an admin opens it or the hour passes. */
+  loginLocked: boolean;
 }
 
 export async function listUsersForAdmin(): Promise<AdminUser[]> {
@@ -26,6 +29,7 @@ export async function listUsersForAdmin(): Promise<AdminUser[]> {
     })
     .from(user)
     .orderBy(user.name);
+  const locked = await loginLockedUsernames(rows.flatMap(({ u }) => (u.username ? [u.username] : [])));
   return rows.map(({ u, lastActiveAt, roomCount }) => ({
     id: u.id,
     username: u.username,
@@ -37,6 +41,7 @@ export async function listUsersForAdmin(): Promise<AdminUser[]> {
     createdAt: u.createdAt.toISOString(),
     lastActiveAt: lastActiveAt ? new Date(lastActiveAt).toISOString() : null,
     roomCount,
+    loginLocked: Boolean(u.username && locked.has(u.username)),
   }));
 }
 

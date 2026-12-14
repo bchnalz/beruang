@@ -55,3 +55,28 @@ test("the user directory shows usernames, never emails", async () => {
   for (const u of users) expect(u).not.toHaveProperty("email");
   expect(users.some((u: { username: string }) => u.username === ADMIN.username)).toBe(true);
 });
+
+test("many failed sign-ins lock the account until an admin opens it", async () => {
+  const { username, password, id } = await newUser("lock");
+  // Different IPs (as behind a NAT pool): the per-IP brake never trips, the account lock does.
+  for (let i = 0; i < 20; i++) {
+    const ctx = await request.newContext({ baseURL: BASE, extraHTTPHeaders: { origin: BASE, "x-forwarded-for": `10.9.0.${i}` } });
+    expect((await ctx.post("/api/auth/sign-in/username", { data: { username, password: "salah-salah" } })).status()).toBe(401);
+  }
+  const ctx = await request.newContext({ baseURL: BASE, extraHTTPHeaders: { origin: BASE, "x-forwarded-for": "10.9.1.1" } });
+  const locked = await ctx.post("/api/auth/sign-in/username", { data: { username, password } });
+  expect(locked.status()).toBe(429);
+
+  const admin = await signIn(ADMIN.username, ADMIN.password);
+  const { users } = await (await admin.get("/api/admin/users")).json();
+  expect(users.find((u: { id: string }) => u.id === id).loginLocked).toBe(true);
+  expect((await admin.post(`/api/admin/users/${id}/unlock`)).ok()).toBe(true);
+  expect((await ctx.post("/api/auth/sign-in/username", { data: { username, password } })).ok()).toBe(true);
+});
+
+test("a new password must not be short, common, or contain the username", async () => {
+  const { api, username, password } = await newUser("pw");
+  for (const newPassword of ["pendek-1", "bismillah123", `${username}-abc`]) {
+    expect((await api.post("/api/me/password", { data: { currentPassword: password, newPassword } })).status()).toBe(400);
+  }
+});

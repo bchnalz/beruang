@@ -7,7 +7,13 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { USERNAME_PATTERN } from "@/lib/usernames";
-import { rateLimit } from "@/server/rate-limit";
+import { LOGIN, countEvent, eventCount } from "@/server/rate-limit";
+
+const signInUsername = (body: unknown) =>
+  String((body as { username?: unknown })?.username ?? "").trim().toLowerCase().slice(0, 64);
+
+/** Vercel (and Caddy in docker-lokal) set X-Forwarded-For to the real client. */
+const clientIp = (headers?: Headers) => headers?.get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 64) || "local";
 
 /**
  * Signing secret. BETTER_AUTH_SECRET wins; without it, one is derived from
@@ -110,14 +116,34 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-in/username") return;
-      const username = String((ctx.body as { username?: unknown })?.username ?? "").toLowerCase().slice(0, 64);
-      try {
-        await rateLimit(`login:${username}`, 8, 300);
-      } catch {
+      const username = signInUsername(ctx.body);
+      const [account, fromHere] = await Promise.all([
+        eventCount(LOGIN.accountKey(username), LOGIN.perAccount.windowSec),
+        eventCount(LOGIN.ipKey(username, clientIp(ctx.headers)), LOGIN.perIp.windowSec),
+      ]);
+      if (account >= LOGIN.perAccount.max) {
+        throw new APIError("TOO_MANY_REQUESTS", {
+          message: "Akun ini dikunci karena terlalu banyak percobaan masuk yang gagal. Hubungi admin untuk membukanya, atau coba lagi 1 jam lagi.",
+          code: "account_locked",
+        });
+      }
+      if (fromHere >= LOGIN.perIp.max) {
         throw new APIError("TOO_MANY_REQUESTS", {
           message: "Terlalu banyak percobaan masuk untuk akun ini. Coba lagi 5 menit lagi.",
         });
       }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/username") return;
+      const returned = ctx.context.returned;
+      // Count wrong passwords only (401), not our own 429s or a disabled account.
+      if (!(returned instanceof APIError) || returned.statusCode !== 401) return;
+      const username = signInUsername(ctx.body);
+      if (!username) return;
+      await Promise.all([
+        countEvent(LOGIN.accountKey(username), LOGIN.perAccount.windowSec),
+        countEvent(LOGIN.ipKey(username, clientIp(ctx.headers)), LOGIN.perIp.windowSec),
+      ]);
     }),
   },
   databaseHooks: {
