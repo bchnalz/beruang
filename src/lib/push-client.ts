@@ -79,9 +79,10 @@ export async function disablePush(): Promise<PushStatus> {
  */
 export async function syncPush(): Promise<PushStatus> {
   if (!supported()) return "unsupported";
+  // Registered even without push keys: page notifications go through it too.
+  const reg = await registration();
   const key = await publicKey();
   if (!key) return "disabled-server";
-  const reg = await registration();
   const sub = await reg.pushManager.getSubscription();
   if (sub && Notification.permission === "granted") {
     await save(sub);
