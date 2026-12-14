@@ -62,7 +62,7 @@ export function StickerPicker({
           exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           style={{ transformOrigin: "bottom left" }}
-          className="absolute bottom-[calc(100%+8px)] left-0 z-20 w-[380px] overflow-hidden rounded-xl border border-line bg-paper shadow-[0_2px_4px_rgba(45,36,54,0.06),0_20px_40px_-16px_rgba(45,36,54,0.3)]"
+          className="absolute bottom-[calc(100%+8px)] left-0 z-20 w-[380px] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-line bg-paper shadow-[0_2px_4px_rgba(45,36,54,0.06),0_20px_40px_-16px_rgba(45,36,54,0.3)]"
         >
           {tabs.length === 0 ? (
             <p className="p-4 text-[13px] text-ink-2">Belum ada stiker. Tambahkan gambar ke folder public/stickers.</p>

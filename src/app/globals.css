@@ -242,3 +242,147 @@ html[data-splash-seen] .splash {
   background: var(--lavender);
   color: var(--night);
 }
+
+/* ------------------------------------------------------------------ */
+/* Phone layout                                                        */
+/* ------------------------------------------------------------------ */
+/*
+ * Installed iPhone app: the status bar is translucent and the page fills the
+ * screen. The page starts below the status bar, and a plum strip sits under
+ * the bar itself. (With the opaque bar iOS sizes the viewport taller than the
+ * visible area once it scrolls, which pushes bottom bars off screen.)
+ */
+body {
+  padding-top: env(safe-area-inset-top);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 90;
+  height: env(safe-area-inset-top);
+  background: var(--plum);
+  pointer-events: none;
+}
+.app-frame {
+  height: calc(var(--app-h, 100dvh) - env(safe-area-inset-top));
+}
+
+/* White card on cream, used across the phone screens. */
+@utility card {
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow:
+    0 1px 0 rgba(45, 36, 54, 0.05),
+    0 8px 24px -12px rgba(67, 54, 79, 0.28);
+}
+
+/* Phone home: lavender-to-dust wash with an apricot glow, fading into cream. */
+.atas-warna {
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--apricot) 42%, transparent), transparent 55%),
+    radial-gradient(90% 70% at 0% 10%, var(--lavender), transparent 70%),
+    linear-gradient(90deg, var(--lavender), var(--dust));
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent);
+}
+
+/* Screens arrive out of focus and settle (no fill mode: a lingering filter
+   would trap position:fixed children). */
+@keyframes dissolve-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@utility page-dissolve {
+  animation: dissolve-in 420ms var(--ease-out) backwards;
+}
+
+/* Bottom tab bar: icon-only tabs; the active one opens into a labelled pill. */
+.tab-pill {
+  transition:
+    background-color 360ms var(--ease-out),
+    color 240ms ease;
+}
+.tab-label {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  filter: blur(4px);
+  transition:
+    grid-template-columns 420ms var(--ease-out),
+    opacity 220ms ease,
+    filter 300ms ease;
+}
+.tab-label[data-open] {
+  grid-template-columns: 1fr;
+  opacity: 1;
+  filter: blur(0);
+  transition:
+    grid-template-columns 420ms var(--ease-out),
+    opacity 320ms 80ms ease,
+    filter 360ms 60ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-dissolve {
+    animation: none;
+  }
+  .tab-label,
+  .tab-label[data-open] {
+    transition: opacity 160ms ease;
+    filter: none;
+  }
+}
+@media (max-width: 767px) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+  /* iOS zooms into any field under 16 px; keep fields at 16 px on phones. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+/* Touch: no grey tap flash, no copy callout on long-pressed bubbles. */
+@media (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .no-callout {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+/* A message held down for its menu. */
+.msg-held {
+  background-color: color-mix(in srgb, var(--lavender) 45%, transparent);
+  transition: background-color 150ms var(--ease-out);
+}
+
+/* Splash on a portrait phone: stacked, like the client's original artwork. */
+@media (max-width: 640px) {
+  .splash-inner {
+    flex-direction: column;
+    gap: 20px;
+    text-align: center;
+  }
+  .splash-bear {
+    width: min(300px, 72vw);
+  }
+  .splash-copy {
+    width: min(300px, 80vw);
+  }
+  .splash-word {
+    font-size: 58px;
+  }
+  .splash-tag {
+    font-size: 17px;
+  }
+}

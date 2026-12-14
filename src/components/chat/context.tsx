@@ -49,6 +49,9 @@ export interface ChatCtx {
   loadOlder: (roomId: string) => Promise<void>;
   openForward: (file: MessageDTO["file"] & {}, fromRoomId: string, origin: DOMRect | null) => void;
   toggleFilePanel: () => void;
+  closeFilePanel: () => void;
+  /** Phone: leave the open room for the room list. */
+  closeRoom: () => void;
   openNewRoom: () => void;
   openPalette: () => void;
   openDirect: () => void;

@@ -19,6 +19,7 @@ const connLabel: Record<ConnectionState, string> = {
   polling: "Mode lokal",
 };
 
+/** Desktop only: on a phone MobileHome takes this place. */
 export function Sidebar({ connection }: { connection: ConnectionState }) {
   const { appName, rooms, me, isAdmin, openNewRoom, openPalette, openDirect, myStatus, presenceOf } = useChat();
   const [statusOpen, setStatusOpen] = useState(false);
@@ -27,7 +28,7 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
   const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 
   return (
-    <aside className="surface-plum flex w-[264px] shrink-0 flex-col">
+    <aside className="surface-plum flex w-[264px] shrink-0 flex-col max-md:hidden">
       <div className="flex h-14 items-center justify-between px-4">
         <span className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] text-ink">
           {/* eslint-disable-next-line @next/next/no-img-element */}

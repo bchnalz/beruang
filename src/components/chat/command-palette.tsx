@@ -88,7 +88,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const sectionOf = (i: Item) => (i.kind === "room" ? "Ruangan Anda" : i.kind === "join" ? "Ruangan publik lain" : "Pesan dan file");
 
   return (
-        <div className="fixed inset-0 z-50 flex justify-center pt-[14vh]">
+        <div className="fixed inset-0 z-50 flex justify-center pt-[14vh] max-md:pt-0">
           <motion.div
             className="fixed inset-0 bg-ink/25"
             initial={{ opacity: 0 }}
@@ -103,9 +103,9 @@ function Palette({ onClose }: { onClose: () => void }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.99, transition: { duration: 0.1 } }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="relative h-fit w-[620px] max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-line bg-paper shadow-[0_2px_4px_rgba(45,36,54,0.06),0_24px_48px_-16px_rgba(45,36,54,0.3)]"
+            className="relative h-fit w-[620px] max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-line bg-paper max-md:flex max-md:h-full max-md:max-w-full max-md:flex-col max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] shadow-[0_2px_4px_rgba(45,36,54,0.06),0_24px_48px_-16px_rgba(45,36,54,0.3)]"
           >
-            <div className="flex items-center gap-2.5 border-b border-line px-4">
+            <div className="flex items-center gap-2.5 border-b border-line px-4 max-md:bg-header max-md:pr-1.5">
               <Search className="size-4 text-ink-3" aria-hidden />
               <input
                 ref={input}
@@ -131,8 +131,11 @@ function Palette({ onClose }: { onClose: () => void }) {
                 className="h-12 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-3 focus:outline-none"
               />
               {searching && <span className="size-3.5 animate-spin rounded-full border-2 border-lavender border-t-amethyst" />}
+              <button onClick={onClose} className="h-10 rounded-lg px-3 text-[15px] font-medium text-amethyst-strong md:hidden">
+                Batal
+              </button>
             </div>
-            <ul className="max-h-[420px] overflow-y-auto p-2" role="listbox">
+            <ul className="max-h-[420px] overflow-y-auto overscroll-contain p-2 max-md:max-h-none max-md:flex-1 max-md:pb-[env(safe-area-inset-bottom)]" role="listbox">
               {items.map((item, i) => {
                 const header = i === 0 || sectionOf(items[i - 1]) !== sectionOf(item);
                 const active = i === cursor;
@@ -144,7 +147,7 @@ function Palette({ onClose }: { onClose: () => void }) {
                       aria-selected={active}
                       onMouseMove={() => setCursor(i)}
                       onClick={() => void choose(item)}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors ${active ? "bg-wash" : ""}`}
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors max-md:py-2.5 ${active ? "bg-wash" : ""}`}
                     >
                       <ItemRow item={item} />
                     </button>
