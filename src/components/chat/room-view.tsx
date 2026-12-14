@@ -566,7 +566,9 @@ function Composer({
           onPick={(id) => {
             setStickersOpen(false);
             onSticker(id);
-            input.current?.focus();
+            // Phones: focusing here throws the keyboard up right after a sticker,
+            // and iOS can leave the composer stranded mid-screen when it goes.
+            if (!isCoarseNow()) input.current?.focus();
           }}
         />
         <input

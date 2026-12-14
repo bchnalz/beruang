@@ -22,10 +22,25 @@ export function useAppHeight() {
       // iOS scrolls the page to reveal the focused field; the frame already fits.
       if (window.scrollY !== 0) window.scrollTo(0, 0);
     };
+    // iOS does not always fire a last resize once the keyboard has gone (a field
+    // losing focus without a tap on it), which left the app short with the
+    // composer floating halfway up. Measure again after the keyboard animation.
+    let timers: number[] = [];
+    const settle = () => {
+      timers.forEach(clearTimeout);
+      timers = [100, 350, 700].map((ms) => window.setTimeout(apply, ms));
+    };
     apply();
     vv.addEventListener("resize", apply);
+    window.addEventListener("resize", apply);
+    document.addEventListener("focusout", settle);
+    document.addEventListener("focusin", settle);
     return () => {
+      timers.forEach(clearTimeout);
       vv.removeEventListener("resize", apply);
+      window.removeEventListener("resize", apply);
+      document.removeEventListener("focusout", settle);
+      document.removeEventListener("focusin", settle);
       root.style.removeProperty("--app-h");
       root.classList.remove("kb-open");
     };
