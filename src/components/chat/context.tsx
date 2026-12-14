@@ -15,6 +15,8 @@ export interface Flight {
 
 export interface ChatCtx {
   me: UserLite;
+  /** False until the first room list arrives: show placeholders, not "no rooms". */
+  roomsLoaded: boolean;
   isAdmin: boolean;
   appName: string;
   rooms: RoomSummary[];

@@ -11,6 +11,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { useChat } from "./context";
 import { InstallHint } from "./install-hint";
 import { StatusDialog } from "./status-dialog";
+import { RoomRowsSkeleton } from "./app-skeleton";
 
 type Tab = "ruangan" | "pesan" | "profil";
 
@@ -126,6 +127,8 @@ function SearchPill({ onClick }: { onClick: () => void }) {
 }
 
 function RoomCard({ title, rooms, empty }: { title?: string; rooms: RoomSummary[]; empty: string }) {
+  const { roomsLoaded } = useChat();
+  if (!roomsLoaded) return <RoomRowsSkeleton />;
   return (
     <section className="card mt-3 overflow-hidden">
       {title && (

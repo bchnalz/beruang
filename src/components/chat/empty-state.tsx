@@ -5,7 +5,24 @@ import { useChat } from "./context";
 
 export function EmptyState({ loaded }: { loaded: boolean }) {
   const { openNewRoom, openPalette, appName } = useChat();
-  if (!loaded) return <div className="flex-1 bg-paper" />;
+  // Rooms still loading (the last room opens next): the shape of a room, not a blank page.
+  if (!loaded)
+    return (
+      <div className="flex flex-1 flex-col bg-cream" aria-busy="true" aria-label="Memuat ruangan">
+        <div className="flex h-14 shrink-0 items-center gap-3 border-b border-lavender bg-header px-5">
+          <span className="size-8 rounded-lg bg-lavender" />
+          <span className="h-4 w-40 animate-pulse rounded bg-lavender" />
+        </div>
+        <div className="space-y-5 px-5 pt-8">
+          {[260, 380, 200, 320].map((w, i) => (
+            <div key={i} className="flex gap-3">
+              <div className="size-8 shrink-0 animate-pulse rounded-full bg-wash" />
+              <div className="h-12 animate-pulse rounded-2xl bg-paper" style={{ width: w }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div className="grid flex-1 place-items-center bg-paper px-8">
       <div className="max-w-[440px]">

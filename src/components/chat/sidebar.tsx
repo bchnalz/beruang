@@ -21,7 +21,7 @@ const connLabel: Record<ConnectionState, string> = {
 
 /** Desktop only: on a phone MobileHome takes this place. */
 export function Sidebar({ connection }: { connection: ConnectionState }) {
-  const { appName, rooms, me, isAdmin, openNewRoom, openPalette, openDirect, myStatus, presenceOf } = useChat();
+  const { appName, rooms, roomsLoaded, me, isAdmin, openNewRoom, openPalette, openDirect, myStatus, presenceOf } = useChat();
   const [statusOpen, setStatusOpen] = useState(false);
   const groups = rooms.filter((r) => !r.isDirect);
   const dms = rooms.filter((r) => r.isDirect);
@@ -62,7 +62,11 @@ export function Sidebar({ connection }: { connection: ConnectionState }) {
           {groups.map((r) => (
             <RoomItem key={r.id} room={r} />
           ))}
-          {groups.length === 0 && <p className="px-2 py-1 text-[13px] text-ink-3">Belum ada ruangan.</p>}
+          {!roomsLoaded &&
+            [70, 55, 80, 60].map((w, i) => (
+              <li key={i} aria-hidden className="mx-2 my-2 h-4 animate-pulse rounded-md bg-paper/60" style={{ width: `${w}%` }} />
+            ))}
+          {roomsLoaded && groups.length === 0 && <p className="px-2 py-1 text-[13px] text-ink-3">Belum ada ruangan.</p>}
         </Section>
         <Section title="Pesan langsung" onAdd={openDirect} addLabel="Pesan baru" addIcon={<MessageCirclePlus className="size-3.5" />}>
           {dms.map((r) => (

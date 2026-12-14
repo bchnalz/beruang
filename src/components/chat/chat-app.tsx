@@ -14,6 +14,7 @@ import { Chat, type ChatCtx, type Flight } from "./context";
 import { useUploads } from "./use-uploads";
 import { Sidebar } from "./sidebar";
 import { MobileHome } from "./mobile-home";
+import { MobileSkeleton } from "./app-skeleton";
 import { RoomView } from "./room-view";
 import { FilePanel } from "./file-panel";
 import { ForwardDialog } from "./forward-dialog";
@@ -598,6 +599,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   const ctx: ChatCtx = useMemo(
     () => ({
       me,
+      roomsLoaded,
       isAdmin,
       appName,
       rooms,
@@ -642,7 +644,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       reloadRooms: async () => void (await reloadRooms()),
       launchFlights,
     }),
-    [me, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, toggleReaction, replyingTo, setNotify, presenceOf, statusOf, myStatus, setMyStatus, pushState, togglePush, loadOlder, reloadRooms, launchFlights, closeRoom],
+    [me, roomsLoaded, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, toggleReaction, replyingTo, setNotify, presenceOf, statusOf, myStatus, setMyStatus, pushState, togglePush, loadOlder, reloadRooms, launchFlights, closeRoom],
   );
 
   return (
@@ -650,7 +652,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       {/* Desktop: three columns. Phone: the room list, or one room, full screen. */}
       <div className="app-frame flex overflow-hidden bg-cream md:min-w-[840px]">
         <Sidebar connection={connection} />
-        {isMobile && <MobileHome connection={connection} hidden={!!activeRoom} />}
+        {/* Before the first client render the width is unknown: the phone skeleton holds the place (hidden on desktop). */}
+        {isMobile ? <MobileHome connection={connection} hidden={!!activeRoom} /> : !activeRoom && <MobileSkeleton />}
         <main className={`min-w-0 flex-1 ${activeRoom ? "flex max-md:page-dissolve" : "hidden md:flex"}`}>
           {activeRoom ? (
             <>
