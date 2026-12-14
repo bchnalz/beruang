@@ -14,7 +14,7 @@ import { MessageItem } from "./message-item";
 import { FileGlyph } from "./file-card";
 import { MembersDialog } from "./members-dialog";
 import { StickerPicker } from "./sticker-picker";
-import { isCoarseNow } from "@/lib/use-media";
+import { isCoarseNow, useIsMobile } from "@/lib/use-media";
 
 const GROUP_MS = 5 * 60 * 1000;
 
@@ -482,6 +482,7 @@ function Composer({
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mention = useMentionPicker(room, text, input);
+  const mobile = useIsMobile();
 
   // Phones: opening a room must not throw up the keyboard; replying does focus.
   useEffect(() => {
@@ -516,7 +517,7 @@ function Composer({
   };
 
   return (
-    <div className="relative shrink-0 px-5 pb-5 max-md:px-2 max-md:pb-[max(8px,env(safe-area-inset-bottom))]">
+    <div className="composer-pad relative shrink-0 px-5 pb-5 max-md:px-2.5 max-md:pb-[max(10px,env(safe-area-inset-bottom))] max-md:pt-1.5">
       {reply && (
         <div className="mb-[-6px] flex items-center gap-2 rounded-t-xl border border-b-0 border-line-strong bg-wash px-3 pb-3 pt-2 text-[13px] max-md:mx-1 max-md:rounded-t-2xl">
           <Reply className="size-3.5 shrink-0 text-amethyst" aria-hidden />
@@ -609,7 +610,8 @@ function Composer({
               setText("");
             }
           }}
-          placeholder={`Tulis pesan ke ${room.name}`}
+          // A phone has no room for the room name: a wrapped placeholder makes the bar two lines tall.
+          placeholder={mobile ? "Tulis pesan" : `Tulis pesan ke ${room.name}`}
           enterKeyHint="enter"
           aria-label={`Tulis pesan ke ${room.name}`}
           className="max-h-[200px] min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 max-md:max-h-[132px] max-md:px-1 focus-visible:outline-none text-[15px] leading-[1.45] text-ink placeholder:text-ink-3 focus:outline-none"

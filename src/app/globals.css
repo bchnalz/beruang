@@ -267,6 +267,17 @@ body::before {
 .app-frame {
   height: calc(var(--app-h, 100dvh) - env(safe-area-inset-top));
 }
+/* Landscape iPhone: keep chat clear of the notch and rounded corners. */
+@media (max-width: 1023px) {
+  .app-frame {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+/* Keyboard open: the composer sits right on the keyboard, not a home-indicator gap above it. */
+html.kb-open .composer-pad {
+  padding-bottom: 8px;
+}
 
 /* White card on cream, used across the phone screens. */
 @utility card {

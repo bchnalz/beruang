@@ -1,8 +1,15 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
+/**
+ * Names this build. The page keeps the value it was built with and asks
+ * /api/version for the live one; when they differ, a new version is out and
+ * the app offers a reload. Empty in development (no prompt).
+ */
+const BUILD_ID = process.env.VERCEL_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.BUILD_ID ?? "";
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
   cacheComponents: true,
   devIndicators: false,
   partialPrefetching: true,

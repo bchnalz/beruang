@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { UpdateBanner } from "@/components/chat/update-banner";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -40,6 +41,7 @@ export function AdminApp(props: { appName: string; meId: string }) {
   return (
     <ToastProvider>
       <AdminShell {...props} />
+      <UpdateBanner />
     </ToastProvider>
   );
 }
