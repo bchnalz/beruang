@@ -13,4 +13,6 @@ stiker dan validasi server. Nama file menjadi id stiker; label diambil dari nama
 file (`terima-kasih.webp` → "terima kasih"). Opsional: `public/stickers/<paket>/pack.json`
 berisi `{ "name": "Nama Paket", "order": 1 }`.
 
-Paket `beruang` berisi gambar sementara (placeholder) sampai stiker asli siap.
+Paket `beruang` berisi 16 stiker maskot kurir beruang (SVG orisinal, teks sudah
+diubah jadi path sehingga tampil sama di semua perangkat). Id lama (`oke`, `siap`,
+dst.) tetap dipakai, jadi stiker di pesan lama ikut berganti ke gambar baru.
