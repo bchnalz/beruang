@@ -16,6 +16,9 @@ export function useAppHeight() {
     const root = document.documentElement;
     const apply = () => {
       root.style.setProperty("--app-h", `${Math.round(vv.height)}px`);
+      // Keyboard up (iOS keeps the layout height and shrinks only the visual one):
+      // the home-indicator gap under the composer is not needed then.
+      root.classList.toggle("kb-open", vv.height < window.innerHeight - 120);
       // iOS scrolls the page to reveal the focused field; the frame already fits.
       if (window.scrollY !== 0) window.scrollTo(0, 0);
     };
@@ -24,6 +27,7 @@ export function useAppHeight() {
     return () => {
       vv.removeEventListener("resize", apply);
       root.style.removeProperty("--app-h");
+      root.classList.remove("kb-open");
     };
   }, []);
 }

@@ -14,6 +14,7 @@ import { Chat, type ChatCtx, type Flight } from "./context";
 import { useUploads } from "./use-uploads";
 import { Sidebar } from "./sidebar";
 import { MobileHome } from "./mobile-home";
+import { UpdateBanner } from "./update-banner";
 import { MobileSkeleton } from "./app-skeleton";
 import { RoomView } from "./room-view";
 import { FilePanel } from "./file-panel";
@@ -685,6 +686,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         }}
       />
       <CommandPalette open={dialog === "palette"} onClose={() => setDialog(null)} />
+      <UpdateBanner />
       <FlightLayer
         flights={flights}
         onLanded={(f) => {

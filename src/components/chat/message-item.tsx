@@ -296,7 +296,7 @@ export const MessageItem = memo(function MessageItem({
       animate={{ opacity: pending ? 0.6 : 1, y: 0, scale: 1 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       id={pending ? undefined : `msg-${m.id}`}
-      className={`group relative flex gap-2 rounded-lg px-3 ${mine ? "flex-row-reverse" : ""} ${grouped ? "mt-0.5" : "mt-3"} ${held ? "msg-held" : ""} max-md:rounded-none max-md:px-2.5 max-md:py-px`}
+      className={`group relative flex gap-2 rounded-lg px-3 ${mine ? "flex-row-reverse" : ""} ${grouped ? "mt-0.5" : "mt-3"} ${held ? "msg-held" : ""} max-md:rounded-none max-md:px-3 max-md:py-px`}
     >
       {!mine && (
         <div className="w-8 shrink-0 pt-0.5">{!grouped && <Avatar id={m.sender.id} name={m.sender.name} />}</div>
