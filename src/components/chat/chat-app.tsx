@@ -79,6 +79,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   });
   const selectRef = useRef<(id: string) => void>(() => {});
 
+  /** Where each room stood at the last poll (polling mode only), to spot new messages. */
+  const lastSeen = useRef<Map<string, string> | null>(null);
   const reloadRooms = useCallback(async () => {
     const { rooms } = await api<{ rooms: RoomSummary[] }>("/api/rooms");
     setRooms(rooms);
@@ -92,6 +94,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     // eslint-disable-next-line react-hooks/set-state-in-effect
     reloadRooms()
       .then((list) => {
+        lastSeen.current ??= new Map(list.map((r) => [r.id, r.lastMessageAt]));
         const last = localStorage.getItem(LAST_ROOM_KEY);
         const pick = list.find((r) => r.id === last) ?? list[0];
         if (pick) selectRef.current(pick.id);
@@ -285,7 +288,6 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
    * polling with the tab hidden, from a worker timer the browser does not slow
    * down, so new messages in any room still chime and show a notification.
    */
-  const lastSeen = useRef<Map<string, string> | null>(null);
   const pollBusy = useRef(false);
   const poll = useCallback(async () => {
     if (pollBusy.current) return;
@@ -295,7 +297,6 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       roomsRef.current = list;
       const before = lastSeen.current;
       lastSeen.current = new Map(list.map((r) => [r.id, r.lastMessageAt]));
-      // First round only records where every room stands.
       if (!before) return;
       const changed = list.filter((r) => before.has(r.id) && r.lastMessageAt > before.get(r.id)!);
       for (const room of changed) {

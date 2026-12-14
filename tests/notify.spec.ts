@@ -8,7 +8,6 @@ import { createRoom, newUser } from "./helpers";
  */
 test("a new message in another room shows a notification and chimes, also with the tab hidden", async ({
   page,
-  context,
 }) => {
   const a = await newUser("notifa");
   const b = await newUser("notifb");
@@ -17,19 +16,18 @@ test("a new message in another room shows a notification and chimes, also with t
   const { roomId: dm } = await (await b.api.post("/api/direct", { data: { userId: a.id } })).json();
   await b.api.post(`/api/rooms/${dm}/messages`, { data: { kind: "text", body: "pesan awal" } });
 
-  await context.grantPermissions(["notifications"]);
   await page.addInitScript(() => {
     const w = window as unknown as { __shown: { title: string; body?: string }[]; __tones: number };
     w.__shown = [];
     w.__tones = 0;
-    // Record instead of showing: headless Chromium has no notification centre.
+    // Record instead of showing: headless Chromium has no notification centre,
+    // and its permission state differs between builds, so report "granted".
     ServiceWorkerRegistration.prototype.showNotification = async function (title, opts) {
       w.__shown.push({ title, body: opts?.body });
     };
-    const Real = window.Notification;
     class Fake extends EventTarget {
-      static permission = Real.permission;
-      static requestPermission = () => Real.requestPermission();
+      static permission: NotificationPermission = "granted";
+      static requestPermission = async () => "granted" as NotificationPermission;
       onclick: null | (() => void) = null;
       constructor(title: string, opts?: NotificationOptions) {
         super();
@@ -50,8 +48,8 @@ test("a new message in another room shows a notification and chimes, also with t
   await page.getByLabel("Kata sandi").fill(a.password);
   await page.getByRole("button", { name: "Masuk" }).click();
   await page.getByRole("button", { name: /Ruang tenang/ }).first().click();
-  // Let the first poll record where every room stands.
-  await page.waitForTimeout(5000);
+  // Polling has started: the room list is fetched again after the first load.
+  await page.waitForResponse((r) => new URL(r.url()).pathname === "/api/rooms" && r.request().method() === "GET");
 
   await b.api.post(`/api/rooms/${dm}/messages`, { data: { kind: "text", body: "halo dari b" } });
   await expect
