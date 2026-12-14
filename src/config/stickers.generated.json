@@ -61,6 +61,11 @@
           "label": "otw"
         },
         {
+          "id": "beruang/pending",
+          "src": "/stickers/beruang/pending.webp",
+          "label": "pending"
+        },
+        {
           "id": "beruang/sedih",
           "src": "/stickers/beruang/sedih.svg",
           "label": "sedih"
