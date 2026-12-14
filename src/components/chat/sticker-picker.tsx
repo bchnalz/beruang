@@ -9,7 +9,9 @@ const RECENT_KEY = "beruang:recent-stickers";
 function readRecent(): Sticker[] {
   try {
     const ids: string[] = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
-    return ids.map(getSticker).filter((s): s is Sticker => !!s);
+    // Old ids resolve to their replacement, so the same sticker can come back twice.
+    const seen = new Set<string>();
+    return ids.map(getSticker).filter((s): s is Sticker => !!s && !seen.has(s.id) && !!seen.add(s.id));
   } catch {
     return [];
   }

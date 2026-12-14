@@ -1,1 +1,15 @@
-{ "name": "Beruang", "order": 1 }
+{
+  "name": "Beruang",
+  "order": 1,
+  "stickers": ["otw", "siap", "terkirim", "mantap", "halo", "makasih", "gas", "cek-dulu", "numpuk", "pending", "maaf", "semangat", "capek", "waduh", "oke", "bye"],
+  "aliases": {
+    "kirim": "terkirim",
+    "hehe": "oke",
+    "tolong": "maaf",
+    "bingung": "waduh",
+    "sedih": "capek",
+    "lembur": "numpuk",
+    "ngopi": "semangat",
+    "selamat": "mantap"
+  }
+}

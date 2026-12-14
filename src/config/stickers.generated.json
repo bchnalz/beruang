@@ -6,59 +6,49 @@
       "order": 1,
       "stickers": [
         {
-          "id": "beruang/bingung",
-          "src": "/stickers/beruang/bingung.svg",
-          "label": "bingung"
+          "id": "beruang/otw",
+          "src": "/stickers/beruang/otw.webp",
+          "label": "otw"
         },
         {
-          "id": "beruang/halo",
-          "src": "/stickers/beruang/halo.svg",
-          "label": "halo"
+          "id": "beruang/siap",
+          "src": "/stickers/beruang/siap.webp",
+          "label": "siap"
         },
         {
-          "id": "beruang/hehe",
-          "src": "/stickers/beruang/hehe.svg",
-          "label": "hehe"
-        },
-        {
-          "id": "beruang/kirim",
-          "src": "/stickers/beruang/kirim.svg",
-          "label": "kirim"
-        },
-        {
-          "id": "beruang/lembur",
-          "src": "/stickers/beruang/lembur.svg",
-          "label": "lembur"
-        },
-        {
-          "id": "beruang/maaf",
-          "src": "/stickers/beruang/maaf.svg",
-          "label": "maaf"
-        },
-        {
-          "id": "beruang/makasih",
-          "src": "/stickers/beruang/makasih.svg",
-          "label": "makasih"
+          "id": "beruang/terkirim",
+          "src": "/stickers/beruang/terkirim.webp",
+          "label": "terkirim"
         },
         {
           "id": "beruang/mantap",
-          "src": "/stickers/beruang/mantap.svg",
+          "src": "/stickers/beruang/mantap.webp",
           "label": "mantap"
         },
         {
-          "id": "beruang/ngopi",
-          "src": "/stickers/beruang/ngopi.svg",
-          "label": "ngopi"
+          "id": "beruang/halo",
+          "src": "/stickers/beruang/halo.webp",
+          "label": "halo"
         },
         {
-          "id": "beruang/oke",
-          "src": "/stickers/beruang/oke.svg",
-          "label": "oke"
+          "id": "beruang/makasih",
+          "src": "/stickers/beruang/makasih.webp",
+          "label": "makasih"
         },
         {
-          "id": "beruang/otw",
-          "src": "/stickers/beruang/otw.svg",
-          "label": "otw"
+          "id": "beruang/gas",
+          "src": "/stickers/beruang/gas.webp",
+          "label": "gas"
+        },
+        {
+          "id": "beruang/cek-dulu",
+          "src": "/stickers/beruang/cek-dulu.webp",
+          "label": "cek dulu"
+        },
+        {
+          "id": "beruang/numpuk",
+          "src": "/stickers/beruang/numpuk.webp",
+          "label": "numpuk"
         },
         {
           "id": "beruang/pending",
@@ -66,31 +56,46 @@
           "label": "pending"
         },
         {
-          "id": "beruang/sedih",
-          "src": "/stickers/beruang/sedih.svg",
-          "label": "sedih"
-        },
-        {
-          "id": "beruang/selamat",
-          "src": "/stickers/beruang/selamat.svg",
-          "label": "selamat"
+          "id": "beruang/maaf",
+          "src": "/stickers/beruang/maaf.webp",
+          "label": "maaf"
         },
         {
           "id": "beruang/semangat",
-          "src": "/stickers/beruang/semangat.svg",
+          "src": "/stickers/beruang/semangat.webp",
           "label": "semangat"
         },
         {
-          "id": "beruang/siap",
-          "src": "/stickers/beruang/siap.svg",
-          "label": "siap"
+          "id": "beruang/capek",
+          "src": "/stickers/beruang/capek.webp",
+          "label": "capek"
         },
         {
-          "id": "beruang/tolong",
-          "src": "/stickers/beruang/tolong.svg",
-          "label": "tolong"
+          "id": "beruang/waduh",
+          "src": "/stickers/beruang/waduh.webp",
+          "label": "waduh"
+        },
+        {
+          "id": "beruang/oke",
+          "src": "/stickers/beruang/oke.webp",
+          "label": "oke"
+        },
+        {
+          "id": "beruang/bye",
+          "src": "/stickers/beruang/bye.webp",
+          "label": "bye"
         }
       ]
     }
-  ]
+  ],
+  "aliases": {
+    "beruang/kirim": "beruang/terkirim",
+    "beruang/hehe": "beruang/oke",
+    "beruang/tolong": "beruang/maaf",
+    "beruang/bingung": "beruang/waduh",
+    "beruang/sedih": "beruang/capek",
+    "beruang/lembur": "beruang/numpuk",
+    "beruang/ngopi": "beruang/semangat",
+    "beruang/selamat": "beruang/mantap"
+  }
 }
