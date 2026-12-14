@@ -12,6 +12,7 @@ import { ToastProvider, useToast } from "@/components/ui/toasts";
 import { Chat, type ChatCtx, type Flight } from "./context";
 import { useUploads } from "./use-uploads";
 import { Sidebar } from "./sidebar";
+import { MobileHome } from "./mobile-home";
 import { RoomView } from "./room-view";
 import { FilePanel } from "./file-panel";
 import { ForwardDialog } from "./forward-dialog";
@@ -21,7 +22,7 @@ import { DirectDialog } from "./direct-dialog";
 import { CommandPalette } from "./command-palette";
 import { FlightLayer } from "./flight-layer";
 import { EmptyState } from "./empty-state";
-import { isMobileNow } from "@/lib/use-media";
+import { isMobileNow, useIsMobile } from "@/lib/use-media";
 import { useAppHeight } from "./use-app-height";
 
 const LAST_ROOM_KEY = "beruang:last-room";
@@ -556,6 +557,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   }, []);
 
   useAppHeight();
+  const isMobile = useIsMobile();
 
   const activeRoom = rooms.find((r) => r.id === activeRoomId) ?? null;
 
@@ -613,8 +615,9 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     <Chat.Provider value={ctx}>
       {/* Desktop: three columns. Phone: the room list, or one room, full screen. */}
       <div className="app-frame flex overflow-hidden bg-cream md:min-w-[840px]">
-        <Sidebar connection={connection} hiddenOnMobile={!!activeRoom} />
-        <main className={`min-w-0 flex-1 ${activeRoom ? "flex" : "hidden md:flex"}`}>
+        <Sidebar connection={connection} />
+        {isMobile && <MobileHome connection={connection} hidden={!!activeRoom} />}
+        <main className={`min-w-0 flex-1 ${activeRoom ? "flex max-md:page-dissolve" : "hidden md:flex"}`}>
           {activeRoom ? (
             <>
               <RoomView key={activeRoom.id} room={activeRoom} />

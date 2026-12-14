@@ -10,13 +10,13 @@ test("on a phone the room list comes first, a room opens full screen, and back r
   await page.context().addCookies((await u.api.storageState()).cookies);
 
   await page.goto("/");
-  const row = page.getByRole("button", { name: /Ruang HP/ });
+  const row = page.getByRole("button", { name: /Ruang HP/ }).filter({ visible: true });
   await expect(row).toBeVisible();
   await expect(page.getByPlaceholder(/Tulis pesan/)).toBeHidden();
 
   await row.click();
   await expect(page.getByText("halo dari ponsel")).toBeVisible();
-  await expect(row).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Navigasi utama" })).toBeHidden();
 
   // Hold a bubble: the message menu opens as a sheet.
   const bubble = page.getByText("halo dari ponsel");

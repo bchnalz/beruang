@@ -19,8 +19,9 @@ const display = Lilita_One({
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
-  // Added to an iPhone home screen it opens full screen, like an app.
-  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+  // Added to an iPhone home screen it opens full screen, like an app. The status bar is
+  // translucent, so the page pads itself below it (see globals.css).
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

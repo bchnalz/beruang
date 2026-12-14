@@ -53,8 +53,8 @@ function AdminShell({ appName, meId }: { appName: string; meId: string }) {
   }, []);
   return (
     <div className="min-h-dvh bg-cream">
-      <header className="sticky top-0 z-10 border-b border-line bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-6 max-md:box-content max-md:gap-2 max-md:px-3 max-md:pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-10 max-md:top-[env(safe-area-inset-top)] border-b border-line bg-paper/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[1180px] items-center gap-4 px-6 max-md:gap-2 max-md:px-3">
           <Link
             href="/"
             className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[14px] text-ink-2 transition-colors hover:bg-wash hover:text-ink"

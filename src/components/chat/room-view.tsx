@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDown, ChevronLeft, Bell, BellOff, BellRing, Hash, Lock, Paperclip, Reply, Smile, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
+import { ArrowDown, ChevronLeft, FileText, Bell, BellOff, BellRing, Hash, Lock, Paperclip, Reply, Smile, PanelRight, SendHorizontal, UserPlus, X, RotateCcw } from "lucide-react";
 import { formatBytes, formatDay } from "@/lib/format";
 import type { MessageDTO, NotifyLevel, RoomSummary, UserLite } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -118,21 +118,21 @@ export function RoomView({ room }: { room: RoomSummary }) {
         }
       }}
     >
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-lavender bg-header px-5 max-md:box-content max-md:gap-1.5 max-md:px-1.5 max-md:pt-[env(safe-area-inset-top)]">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-lavender bg-header px-5 max-md:h-16 max-md:gap-2 max-md:border-b-0 max-md:bg-linear-to-r max-md:from-lavender/95 max-md:to-dust/95 max-md:px-3 max-md:shadow-[0_6px_18px_-12px_rgba(67,54,79,0.5)]">
         <button
           onClick={closeRoom}
           aria-label="Kembali ke daftar ruangan"
-          className="grid size-10 shrink-0 place-items-center rounded-full text-ink active:bg-lavender md:hidden"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-night shadow-sm transition-transform active:scale-90 md:hidden"
         >
-          <ChevronLeft className="size-6" />
+          <ChevronLeft className="size-[22px]" />
         </button>
         {room.isDirect && room.peer ? (
           <Avatar id={room.peer.id} name={room.peer.name} size={28} presence={presenceOf(room.peer.id)} />
         ) : (
-          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-amethyst text-white max-md:size-9"><Icon className="size-4" aria-hidden /></span>
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-amethyst text-white max-md:hidden"><Icon className="size-4" aria-hidden /></span>
         )}
         <div className="min-w-0 flex-1 max-md:pl-1">
-          <h1 className="truncate text-[16px] font-semibold text-ink max-md:text-[17px]">{room.name}</h1>
+          <h1 className="truncate text-[16px] font-semibold text-ink max-md:text-[18px] max-md:font-extrabold max-md:text-night">{room.name}</h1>
           {room.isDirect && room.peer ? (
             <PeerLine
               presence={presenceOf(room.peer.id)}
@@ -157,9 +157,9 @@ export function RoomView({ room }: { room: RoomSummary }) {
           aria-pressed={filePanelOpen}
           title="Panel file (Ctrl+.)"
           aria-label="File ruangan"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-pressed:bg-amethyst aria-pressed:text-white max-md:h-10 max-md:rounded-full max-md:bg-sage/30 max-md:px-3 max-md:text-sage-ink"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-lavender/70 hover:text-ink aria-pressed:bg-amethyst aria-pressed:text-white max-md:size-10 max-md:justify-center max-md:rounded-full max-md:bg-white max-md:px-0 max-md:text-sage-ink max-md:shadow-sm"
         >
-          <PanelRight className="size-4 max-md:hidden" aria-hidden /> File
+          <PanelRight className="size-4 max-md:hidden" aria-hidden /> <FileText className="size-5 md:hidden" aria-hidden /> <span className="max-md:hidden">File</span>
         </button>
       </header>
 
@@ -540,7 +540,7 @@ function Composer({
           onPick={(u) => mention.pick(u, setText)}
         />
       )}
-      <div className="relative flex items-end gap-2 rounded-xl border border-amethyst/35 bg-paper p-2 max-md:gap-0.5 max-md:rounded-[22px] max-md:p-1 shadow-[0_1px_2px_rgba(45,36,54,0.05)] transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
+      <div className="relative flex items-end gap-2 rounded-xl border border-amethyst/35 bg-paper p-2 max-md:gap-1 max-md:rounded-[28px] max-md:border-0 max-md:bg-white max-md:p-1.5 max-md:shadow-[0_10px_30px_-10px_rgba(67,54,79,0.45)] max-md:ring-1 max-md:ring-amethyst/15 shadow-[0_1px_2px_rgba(45,36,54,0.05)] transition-[border-color,box-shadow] duration-150 focus-within:border-amethyst focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--lavender)_55%,transparent)]">
         <button
           onClick={() => fileInput.current?.click()}
           aria-label="Lampirkan file"
@@ -555,7 +555,7 @@ function Composer({
           aria-label="Stiker"
           aria-expanded={stickersOpen}
           title="Stiker"
-          className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-expanded:bg-lavender/45 aria-expanded:text-ink max-md:size-10 max-md:rounded-full"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-2 transition-colors hover:bg-wash hover:text-ink aria-expanded:bg-lavender/45 aria-expanded:text-ink max-md:size-10 max-md:rounded-full max-md:bg-lavender/55 max-md:text-amethyst-strong max-md:aria-expanded:bg-apricot max-md:aria-expanded:text-night"
         >
           <Smile className="size-[18px]" />
         </button>

@@ -19,7 +19,7 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-full grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] max-md:grid-cols-1 max-md:grid-rows-[auto_1fr]">
       {/* Brand half: the illustration's own lavender, as on the splash. */}
-      <section className="flex flex-col items-center justify-center bg-[#d1bce4] px-10 py-16 max-md:rounded-b-[28px] max-md:px-6 max-md:pb-7 max-md:pt-[max(28px,env(safe-area-inset-top))]">
+      <section className="flex flex-col items-center justify-center bg-[#d1bce4] px-10 py-16 max-md:rounded-b-[28px] max-md:px-6 max-md:pb-7 max-md:pt-7">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/brand/beruang-720.webp"

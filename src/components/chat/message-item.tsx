@@ -308,14 +308,14 @@ export const MessageItem = memo(function MessageItem({
             sticker
               ? ""
               : `${tone} rounded-2xl px-3 pb-1.5 pt-1.5 shadow-[0_1px_2px_rgba(45,36,54,0.16)] ${
-                  grouped ? "" : mine ? "rounded-tr-[4px]" : "rounded-tl-[4px]"
+                  grouped ? "" : mine ? "rounded-tr-[4px] max-md:rounded-tr-2xl max-md:rounded-br-md" : "rounded-tl-[4px] max-md:rounded-tl-2xl max-md:rounded-bl-md"
                 }`
           }`}
         >
           {!sticker && !grouped && (
             <span
               aria-hidden
-              className={`absolute top-0 h-3 w-2.5 ${tone} ${
+              className={`absolute top-0 h-3 w-2.5 max-md:hidden ${tone} ${
                 mine ? "-right-2 [clip-path:polygon(0_0,100%_0,0_100%)]" : "-left-2 [clip-path:polygon(0_0,100%_0,100%_100%)]"
               }`}
             />

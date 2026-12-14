@@ -11,8 +11,6 @@ import type { RoomSummary } from "@/lib/types";
 import { Avatar } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/toasts";
 import { useChat } from "./context";
-import { InstallHint } from "./install-hint";
-import { formatShortDate } from "@/lib/format";
 
 const connLabel: Record<ConnectionState, string> = {
   connecting: "Menghubungkan…",
@@ -21,7 +19,8 @@ const connLabel: Record<ConnectionState, string> = {
   polling: "Mode lokal",
 };
 
-export function Sidebar({ connection, hiddenOnMobile }: { connection: ConnectionState; hiddenOnMobile: boolean }) {
+/** Desktop only: on a phone MobileHome takes this place. */
+export function Sidebar({ connection }: { connection: ConnectionState }) {
   const { appName, rooms, me, isAdmin, openNewRoom, openPalette, openDirect, myStatus, presenceOf } = useChat();
   const [statusOpen, setStatusOpen] = useState(false);
   const groups = rooms.filter((r) => !r.isDirect);
@@ -29,9 +28,9 @@ export function Sidebar({ connection, hiddenOnMobile }: { connection: Connection
   const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 
   return (
-    <aside className={`surface-plum flex w-full shrink-0 flex-col md:w-[264px] ${hiddenOnMobile ? "max-md:hidden" : ""}`}>
-      <div className="flex h-14 shrink-0 items-center justify-between px-4 max-md:box-content max-md:pt-[env(safe-area-inset-top)]">
-        <span className="flex items-center gap-2 text-[17px] font-semibold max-md:text-[20px] tracking-[-0.01em] text-ink">
+    <aside className="surface-plum flex w-[264px] shrink-0 flex-col max-md:hidden">
+      <div className="flex h-14 items-center justify-between px-4">
+        <span className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.01em] text-ink">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon.png" alt="" width={26} height={26} className="rounded-md" />
           {appName}
@@ -40,7 +39,7 @@ export function Sidebar({ connection, hiddenOnMobile }: { connection: Connection
           <Link
             href="/admin"
             title="Halaman admin: pengguna, ruangan, log"
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-2 max-md:h-9 max-md:px-3 max-md:text-[13px] transition-colors hover:bg-paper hover:text-ink"
+            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-paper hover:text-ink"
           >
             <ShieldCheck className="size-3.5" aria-hidden /> Admin
           </Link>
@@ -50,17 +49,15 @@ export function Sidebar({ connection, hiddenOnMobile }: { connection: Connection
       <div className="px-3 pb-2">
         <button
           onClick={openPalette}
-          className="flex h-8 w-full items-center gap-2 rounded-lg bg-paper px-2.5 text-[13px] max-md:h-11 max-md:rounded-xl max-md:px-3.5 max-md:text-[15px] text-ink-2 transition-colors hover:bg-line-strong hover:text-ink"
+          className="flex h-8 w-full items-center gap-2 rounded-lg bg-paper px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-line-strong hover:text-ink"
         >
-          <Search className="size-3.5 max-md:size-4" aria-hidden />
+          <Search className="size-3.5" aria-hidden />
           <span className="flex-1 text-left">Cari ruangan, pesan, file</span>
-          <kbd className="max-md:hidden rounded border border-line-strong px-1 font-sans text-[11px] text-ink-3">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+          <kbd className="rounded border border-line-strong px-1 font-sans text-[11px] text-ink-3">{isMac ? "⌘K" : "Ctrl K"}</kbd>
         </button>
       </div>
 
-      <InstallHint />
-
-      <nav className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-2 pb-4 pt-2 max-md:space-y-4">
+      <nav className="flex-1 space-y-5 overflow-y-auto px-2 pb-4 pt-2">
         <Section title="Ruangan" onAdd={openNewRoom} addLabel="Buat ruangan">
           {groups.map((r) => (
             <RoomItem key={r.id} room={r} />
@@ -74,7 +71,7 @@ export function Sidebar({ connection, hiddenOnMobile }: { connection: Connection
         </Section>
       </nav>
 
-      <div className="flex items-center gap-1.5 border-t border-line bg-[#3a2e45] px-2 py-2 max-md:pb-[max(8px,env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-1.5 border-t border-line bg-[#3a2e45] px-2 py-2">
         <button
           onClick={() => setStatusOpen(true)}
           title="Atur status, jangan ganggu, dan notifikasi"
@@ -101,7 +98,7 @@ export function Sidebar({ connection, hiddenOnMobile }: { connection: Connection
           href="/ganti-password"
           aria-label="Ganti kata sandi"
           title="Ganti kata sandi"
-          className="grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink max-md:size-10"
+          className="grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink"
         >
           <KeyRound className="size-4" />
         </Link>
@@ -112,7 +109,7 @@ export function Sidebar({ connection, hiddenOnMobile }: { connection: Connection
             await signOut();
             window.location.href = "/masuk";
           }}
-          className="grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink max-md:size-10"
+          className="grid size-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink"
         >
           <LogOut className="size-4" />
         </button>
@@ -137,26 +134,23 @@ function Section(props: {
           onClick={props.onAdd}
           aria-label={props.addLabel}
           title={props.addLabel}
-          className="grid size-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink max-md:size-9"
+          className="grid size-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-paper hover:text-ink"
         >
           {props.addIcon ?? <Plus className="size-3.5" />}
         </button>
       </div>
-      <ul className="space-y-px max-md:space-y-0.5">{props.children}</ul>
+      <ul className="space-y-px">{props.children}</ul>
     </div>
   );
 }
 
 function RoomItem({ room }: { room: RoomSummary }) {
-  const { activeRoomId, selectRoom, sendFiles, pulseRoomId, presenceOf, statusOf } = useChat();
+  const { activeRoomId, selectRoom, sendFiles, pulseRoomId, presenceOf } = useChat();
   const muted = room.notify === "none";
   const toast = useToast();
   const [dragOver, setDragOver] = useState(false);
   const active = room.id === activeRoomId;
   const Icon = room.isPrivate ? Lock : Hash;
-  const status = room.peer ? statusOf(room.peer) : null;
-  // Phone rows carry a second line, like a chat list: the room's purpose, or the person's status.
-  const sub = room.isDirect ? status : room.description;
 
   return (
     <li
@@ -182,7 +176,7 @@ function RoomItem({ room }: { room: RoomSummary }) {
         animate={pulseRoomId === room.id ? { scale: [1, 1.03, 1] } : { scale: 1 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         aria-current={active ? "page" : undefined}
-        className={`group relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[14px] transition-colors duration-150 max-md:h-[60px] max-md:gap-3 max-md:rounded-xl max-md:px-2.5 max-md:active:bg-paper ${
+        className={`group relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[14px] transition-colors duration-150 ${
           dragOver
             ? "bg-dust text-night ring-2 ring-apricot"
             : active
@@ -193,41 +187,12 @@ function RoomItem({ room }: { room: RoomSummary }) {
         }`}
       >
         {room.isDirect && room.peer ? (
-          <>
-            <span className="md:hidden">
-              <Avatar id={room.peer.id} name={room.peer.name} size={42} presence={presenceOf(room.peer.id)} />
-            </span>
-            <span className="max-md:hidden">
-              <Avatar id={room.peer.id} name={room.peer.name} size={20} presence={presenceOf(room.peer.id)} />
-            </span>
-          </>
+          <Avatar id={room.peer.id} name={room.peer.name} size={20} presence={presenceOf(room.peer.id)} />
         ) : (
-          <span className="contents max-md:grid max-md:size-[42px] max-md:shrink-0 max-md:place-items-center max-md:rounded-xl max-md:bg-paper">
-            <Icon className={`size-4 shrink-0 max-md:size-5 ${active ? "text-amethyst-strong" : "text-ink-3 max-md:text-lavender"}`} aria-hidden />
-          </span>
+          <Icon className={`size-4 shrink-0 ${active ? "text-amethyst-strong" : "text-ink-3"}`} aria-hidden />
         )}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate max-md:text-[16px]">{room.name}</span>
-          {sub && <span className="block truncate text-[13px] font-normal text-ink-3 md:hidden">{sub}</span>}
-        </span>
-        <span className="hidden shrink-0 flex-col items-end gap-1 self-stretch py-2.5 max-md:flex">
-          <span className={`tabular text-[12px] ${room.unread && !muted ? "font-semibold text-apricot" : "font-normal text-ink-3"}`}>
-            {formatShortDate(room.lastMessageAt)}
-          </span>
-          {room.unread > 0 && !active ? (
-            <span
-              className={`tabular min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 ${
-                muted ? "bg-line-strong text-ink-2" : "bg-apricot text-apricot-ink"
-              }`}
-              aria-label={`${room.unread} pesan belum dibaca`}
-            >
-              {room.unread > 99 ? "99+" : room.unread}
-            </span>
-          ) : (
-            muted && <BellOff className="size-3.5 text-ink-3" aria-label="Dibisukan" />
-          )}
-        </span>
-        {muted && <BellOff className={`size-3 shrink-0 max-md:hidden ${active ? "text-night/60" : "text-ink-3"}`} aria-label="Dibisukan" />}
+        <span className="flex-1 truncate">{room.name}</span>
+        {muted && <BellOff className={`size-3 shrink-0 ${active ? "text-night/60" : "text-ink-3"}`} aria-label="Dibisukan" />}
         <AnimatePresence>
           {room.unread > 0 && !active && (
             <motion.span
@@ -236,7 +201,7 @@ function RoomItem({ room }: { room: RoomSummary }) {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.6, opacity: 0, transition: { duration: 0.1 } }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className={`tabular min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 max-md:hidden ${
+              className={`tabular min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 ${
                 muted ? "bg-line-strong text-ink-2" : "bg-apricot text-apricot-ink"
               }`}
               aria-label={`${room.unread} pesan belum dibaca`}
