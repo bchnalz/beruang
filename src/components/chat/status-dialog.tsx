@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { BellRing, Loader2, Moon } from "lucide-react";
+import { BellRing, Loader2, Moon, Volume2 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toasts";
 import type { PushStatus } from "@/lib/push-client";
+import { chime, setSoundEnabled, showLocalNotification, soundEnabled } from "@/lib/notify-client";
 import { useChat } from "./context";
 
 const PRESETS = ["Sedang rapat", "Istirahat", "Di luar kantor", "Kerja dari rumah", "Sedang fokus"];
@@ -15,7 +16,8 @@ const PUSH_TEXT: Record<PushStatus, string> = {
   off: "Belum aktif di browser ini.",
   denied: "Diblokir oleh browser. Izinkan notifikasi untuk situs ini di pengaturan browser, lalu coba lagi.",
   unsupported: "Browser ini tidak mendukung push notification.",
-  "disabled-server": "Belum diaktifkan oleh admin server (kunci VAPID belum diatur).",
+  "disabled-server":
+    "Push belum diaktifkan admin server. Notifikasi tetap muncul selama Beruang terbuka (boleh di tab belakang).",
 };
 
 export function StatusDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -31,6 +33,27 @@ function StatusBody({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const [text, setText] = useState(myStatus.statusText ?? "");
   const [busy, setBusy] = useState<"save" | "push" | "dnd" | null>(null);
+  const [sound, setSound] = useState(soundEnabled);
+
+  async function testNotification() {
+    chime(true);
+    if (!("Notification" in window)) {
+      toast("error", "Browser ini tidak mendukung notifikasi.");
+      return;
+    }
+    const perm = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== "granted") {
+      toast("error", "Notifikasi diblokir. Izinkan notifikasi untuk situs ini di pengaturan browser.");
+      return;
+    }
+    const ok = await showLocalNotification({
+      title: "Tes notifikasi",
+      body: "Kalau ini muncul dan berbunyi, notifikasi sudah siap.",
+      roomId: "",
+      onClick: () => {},
+    });
+    if (!ok) toast("error", "Gagal menampilkan notifikasi.");
+  }
 
   async function save(statusText: string | null) {
     setBusy("save");
@@ -140,6 +163,30 @@ function StatusBody({ onClose }: { onClose: () => void }) {
             }}
           />
         )}
+      </div>
+
+      <div className="flex items-start gap-3 border-t border-line pt-4">
+        <Volume2 className="mt-0.5 size-4 shrink-0 text-ink-2" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] font-medium text-ink">Bunyi notifikasi</p>
+          <p className="text-[13px] text-ink-2">Bunyi pendek saat pesan baru masuk di browser ini.</p>
+          <button
+            type="button"
+            onClick={() => void testNotification()}
+            className="mt-2 h-7 rounded-full border border-line bg-paper px-2.5 text-[12px] text-ink-2 hover:border-line-strong hover:text-ink"
+          >
+            Tes notifikasi
+          </button>
+        </div>
+        <Toggle
+          label="Bunyi notifikasi"
+          on={sound}
+          onChange={() => {
+            setSoundEnabled(!sound);
+            setSound(!sound);
+            if (!sound) chime(true);
+          }}
+        />
       </div>
     </div>
   );
