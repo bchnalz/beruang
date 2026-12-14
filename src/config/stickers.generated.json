@@ -2,9 +2,19 @@
   "packs": [
     {
       "id": "beruang",
-      "name": "Beruang (sementara)",
+      "name": "Beruang",
       "order": 1,
       "stickers": [
+        {
+          "id": "beruang/bingung",
+          "src": "/stickers/beruang/bingung.svg",
+          "label": "bingung"
+        },
+        {
+          "id": "beruang/halo",
+          "src": "/stickers/beruang/halo.svg",
+          "label": "halo"
+        },
         {
           "id": "beruang/hehe",
           "src": "/stickers/beruang/hehe.svg",
@@ -14,6 +24,16 @@
           "id": "beruang/kirim",
           "src": "/stickers/beruang/kirim.svg",
           "label": "kirim"
+        },
+        {
+          "id": "beruang/lembur",
+          "src": "/stickers/beruang/lembur.svg",
+          "label": "lembur"
+        },
+        {
+          "id": "beruang/maaf",
+          "src": "/stickers/beruang/maaf.svg",
+          "label": "maaf"
         },
         {
           "id": "beruang/makasih",
@@ -26,6 +46,11 @@
           "label": "mantap"
         },
         {
+          "id": "beruang/ngopi",
+          "src": "/stickers/beruang/ngopi.svg",
+          "label": "ngopi"
+        },
+        {
           "id": "beruang/oke",
           "src": "/stickers/beruang/oke.svg",
           "label": "oke"
@@ -34,6 +59,21 @@
           "id": "beruang/otw",
           "src": "/stickers/beruang/otw.svg",
           "label": "otw"
+        },
+        {
+          "id": "beruang/sedih",
+          "src": "/stickers/beruang/sedih.svg",
+          "label": "sedih"
+        },
+        {
+          "id": "beruang/selamat",
+          "src": "/stickers/beruang/selamat.svg",
+          "label": "selamat"
+        },
+        {
+          "id": "beruang/semangat",
+          "src": "/stickers/beruang/semangat.svg",
+          "label": "semangat"
         },
         {
           "id": "beruang/siap",

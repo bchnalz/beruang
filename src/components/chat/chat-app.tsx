@@ -7,6 +7,7 @@ import type { FileDTO, MessageDTO, NotifyLevel, Reaction, RealtimeEvent, RoomSum
 import type { PresenceState } from "@/components/ui/avatar";
 import { mentions, mentionsEveryone } from "@/lib/mentions";
 import { disablePush, enablePush, syncPush, type PushStatus } from "@/lib/push-client";
+import { backgroundInterval, chime, showLocalNotification, unlockAudioOnGesture } from "@/lib/notify-client";
 import { useRealtime } from "@/lib/realtime/client";
 import { ToastProvider, useToast } from "@/components/ui/toasts";
 import { Chat, type ChatCtx, type Flight } from "./context";
@@ -24,6 +25,8 @@ import { EmptyState } from "./empty-state";
 
 const LAST_ROOM_KEY = "beruang:last-room";
 const POLL_MS = 4000;
+/** Polling with the tab hidden: slower, but still in time for a notification. */
+const POLL_HIDDEN_MS = 10000;
 
 export function ChatApp(props: { me: UserLite; appName: string; isAdmin: boolean }) {
   return (
@@ -39,28 +42,6 @@ function mergeMessages(list: MessageDTO[] = [], incoming: MessageDTO[]) {
   const byId = new Map(list.map((m) => [m.id, m]));
   for (const m of incoming) byId.set(m.id, m);
   return [...byId.values()].sort((a, b) => a.seq - b.seq);
-}
-
-/** A short two-tone chime, generated so there is no audio file to ship. */
-function chime() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    const now = ctx.currentTime;
-    [660, 880].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      osc.type = "sine";
-      gain.gain.setValueAtTime(0.0001, now + i * 0.12);
-      gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.12 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 0.25);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now + i * 0.12);
-      osc.stop(now + i * 0.12 + 0.3);
-    });
-    setTimeout(() => void ctx.close(), 800);
-  } catch {}
 }
 
 function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; isAdmin: boolean }) {
@@ -86,6 +67,10 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     myStatusRef.current = myStatus;
     pushRef.current = pushState;
   });
+  const roomsRef = useRef(rooms);
+  useEffect(() => {
+    roomsRef.current = rooms;
+  });
   const activeRef = useRef(activeRoomId);
   const messagesRef = useRef(messages);
   useEffect(() => {
@@ -94,6 +79,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   });
   const selectRef = useRef<(id: string) => void>(() => {});
 
+  /** Where each room stood at the last poll (polling mode only), to spot new messages. */
+  const lastSeen = useRef<Map<string, string> | null>(null);
   const reloadRooms = useCallback(async () => {
     const { rooms } = await api<{ rooms: RoomSummary[] }>("/api/rooms");
     setRooms(rooms);
@@ -107,6 +94,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     // eslint-disable-next-line react-hooks/set-state-in-effect
     reloadRooms()
       .then((list) => {
+        lastSeen.current ??= new Map(list.map((r) => [r.id, r.lastMessageAt]));
         const last = localStorage.getItem(LAST_ROOM_KEY);
         const pick = list.find((r) => r.id === last) ?? list[0];
         if (pick) selectRef.current(pick.id);
@@ -154,7 +142,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   const notify = useCallback(
     (msg: MessageDTO) => {
       if (msg.sender.id === me.id || msg.kind === "system" || myStatusRef.current.dnd) return;
-      const room = rooms.find((r) => r.id === msg.roomId);
+      const room = roomsRef.current.find((r) => r.id === msg.roomId);
       if (!room || room.notify === "none") return;
       const mentioned = msg.kind === "text" && (mentions(msg.body, me.username) || mentionsEveryone(msg.body));
       const visible = document.visibilityState === "visible" && activeRef.current === msg.roomId;
@@ -162,20 +150,18 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       chime();
       // With push on, the service worker shows the notification (also when this tab is closed).
       if (pushRef.current === "on") return;
-      if ("Notification" in window && Notification.permission === "granted") {
+      {
         // Same rule as push: no message text or file name on screen.
         const body = msg.file ? "Mengirim file" : msg.kind === "sticker" ? "Mengirim stiker" : "Pesan baru";
-        const n = new Notification(room?.isDirect ? msg.sender.name : `${msg.sender.name} di ${room?.name ?? appName}`, {
+        void showLocalNotification({
+          title: room.isDirect ? msg.sender.name : `${msg.sender.name} di ${room.name ?? appName}`,
           body,
-          tag: msg.roomId,
+          roomId: msg.roomId,
+          onClick: () => selectRef.current(msg.roomId),
         });
-        n.onclick = () => {
-          window.focus();
-          selectRef.current(msg.roomId);
-        };
       }
     },
-    [me.id, me.username, rooms, appName],
+    [me.id, me.username, appName],
   );
 
   const receive = useCallback(
@@ -294,22 +280,61 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     onReconnect: resync,
   });
 
-  // Development fallback when no realtime key is configured.
+  /*
+   * Without a realtime key (local server, development) the page polls. It keeps
+   * polling with the tab hidden, from a worker timer the browser does not slow
+   * down, so new messages in any room still chime and show a notification.
+   */
+  const pollBusy = useRef(false);
+  const poll = useCallback(async () => {
+    if (pollBusy.current) return;
+    pollBusy.current = true;
+    try {
+      const list = await reloadRooms();
+      roomsRef.current = list;
+      const before = lastSeen.current;
+      lastSeen.current = new Map(list.map((r) => [r.id, r.lastMessageAt]));
+      if (!before) return;
+      const changed = list.filter((r) => before.has(r.id) && r.lastMessageAt > before.get(r.id)!);
+      for (const room of changed) {
+        const loaded = messagesRef.current[room.id];
+        const last = loaded?.at(-1);
+        const { messages: fresh } = await api<{ messages: MessageDTO[] }>(
+          last ? `/api/rooms/${room.id}/messages?after=${last.seq}` : `/api/rooms/${room.id}/messages`,
+        );
+        const since = before.get(room.id)!;
+        const incoming = last ? fresh : fresh.filter((m) => m.createdAt > since);
+        if (!incoming.length) continue;
+        if (loaded) setMessages((m) => (m[room.id] ? { ...m, [room.id]: mergeMessages(m[room.id], incoming) } : m));
+        if (activeRef.current === room.id && document.visibilityState === "visible") markRead(room.id);
+        incoming.forEach(notify);
+      }
+    } catch {
+      // Offline for a moment: the next round catches up.
+    } finally {
+      pollBusy.current = false;
+    }
+  }, [reloadRooms, markRead, notify]);
+  const pollRef = useRef(poll);
+  useEffect(() => {
+    pollRef.current = poll;
+  });
+
   useEffect(() => {
     if (connection !== "polling") return;
-    const t = setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      void reloadRooms();
-      const id = activeRef.current;
-      const last = id ? messages[id]?.at(-1) : null;
-      if (id && last) {
-        api<{ messages: MessageDTO[] }>(`/api/rooms/${id}/messages?after=${last.seq}`)
-          .then(({ messages: list }) => list.forEach(receive))
-          .catch(() => {});
-      }
-    }, POLL_MS);
-    return () => clearInterval(t);
-  }, [connection, messages, receive, reloadRooms]);
+    let stop = () => {};
+    const start = () => {
+      stop();
+      const ms = document.visibilityState === "visible" ? POLL_MS : POLL_HIDDEN_MS;
+      stop = backgroundInterval(() => void pollRef.current(), ms);
+    };
+    start();
+    document.addEventListener("visibilitychange", start);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", start);
+    };
+  }, [connection]);
 
   // Small laptop screens (or a zoomed browser): start with the file panel closed.
   useEffect(() => {
@@ -500,10 +525,22 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     return () => window.removeEventListener("keydown", onKey);
   }, [rooms, selectRoom]);
 
-  // Ask once for notification permission, after the first interaction.
+  // Chimes need audio unlocked by a click or key press first.
+  useEffect(() => unlockAudioOnGesture(), []);
+
+  /*
+   * Ask once for notification permission, after the first interaction. When
+   * it is granted and the server has push keys, switch push on right away, so
+   * notifications also arrive with the tab closed without a trip to settings.
+   */
   useEffect(() => {
     if (!("Notification" in window) || Notification.permission !== "default") return;
-    const ask = () => void Notification.requestPermission();
+    const ask = () => {
+      void Notification.requestPermission().then(async (perm) => {
+        if (perm !== "granted" || pushRef.current !== "off") return;
+        setPushState(await enablePush().catch((): PushStatus => "off"));
+      });
+    };
     window.addEventListener("pointerdown", ask, { once: true });
     return () => window.removeEventListener("pointerdown", ask);
   }, []);
