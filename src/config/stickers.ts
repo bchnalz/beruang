@@ -15,4 +15,7 @@ export const STICKER_PACKS: StickerPack[] = data.packs;
 
 const byId = new Map(STICKER_PACKS.flatMap((p) => p.stickers.map((s) => [s.id, s] as const)));
 
-export const getSticker = (id: string) => byId.get(id) ?? null;
+// Retired sticker ids still used by old messages, mapped to their replacement.
+const aliases: Record<string, string> = data.aliases ?? {};
+
+export const getSticker = (id: string) => byId.get(id) ?? byId.get(aliases[id]) ?? null;
