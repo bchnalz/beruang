@@ -95,7 +95,20 @@ Push membuat notifikasi tetap muncul walau tab Beruang ditutup (browser tetap ha
 1. Buat kunci sekali saja: `pnpm push:keys`.
 2. Isi `VAPID_PUBLIC_KEY` dan `VAPID_PRIVATE_KEY` dari hasilnya, dan `VAPID_SUBJECT` dengan `mailto:` email admin.
    Jangan ganti kunci setelah dipakai: semua langganan lama akan berhenti.
-3. Deploy. Setiap orang menyalakan push sendiri di menu status (klik nama di kiri bawah).
+3. Deploy. Push menyala sendiri saat orang mengizinkan notifikasi (diminta pada klik pertama), dan bisa
+   dimatikan atau dinyalakan lagi di menu status (klik nama di kiri bawah).
+
+Bunyi dan notifikasi desktop juga jalan tanpa push, selama Beruang terbuka di browser (tab boleh di belakang
+atau diminimalkan, atau dipasang sebagai aplikasi lewat "Install"). Tanpa realtime (server lokal), halaman tetap
+memeriksa pesan baru tiap 10 detik walau tabnya tidak terlihat. Bunyi bisa dimatikan per browser, dan tombol
+"Tes notifikasi" ada di menu status.
+
+**Server lokal tanpa internet.** Web Push selalu lewat layanan push milik browser (Chrome/Edge: Google dan
+Microsoft, Firefox: Mozilla), jadi server Beruang harus bisa membuka HTTPS keluar ke `fcm.googleapis.com`,
+`*.notify.windows.com` dan `updates.push.services.mozilla.com`, dan komputer pengguna juga harus terhubung
+ke internet. Kalau jaringan rumah sakit tertutup, kosongkan `VAPID_*`: notifikasi tetap muncul dan berbunyi
+selama Beruang terbuka, hanya saja tidak saat browser ditutup. Halaman harus dibuka lewat HTTPS (atau
+`localhost`), kalau tidak browser menolak notifikasi.
 
 Yang menerima push: lawan bicara DM, anggota ruangan dengan notifikasi "Semua pesan", dan yang di-@mention
 (atau `@semua`) kecuali yang mematikan notifikasi ruangan itu. Mode "Jangan ganggu" menahan semua push.
