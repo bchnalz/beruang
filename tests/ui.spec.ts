@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, uniq } from "./helpers";
+import { ADMIN, createRoom, newUser, uniq } from "./helpers";
 import { seedUser } from "./db";
 
 test("first sign-in forces a new password, then opens the chat", async ({ page }) => {
@@ -31,4 +31,24 @@ test("admin creates a user from the admin page and sees the temporary password",
   await page.getByRole("button", { name: "Buat akun" }).click();
   await expect(page.getByRole("dialog", { name: "Kata sandi sementara" })).toBeVisible();
   await expect(page.getByText(username).first()).toBeVisible();
+});
+
+test("my messages show ticks that turn blue once everyone has read them", async ({ page }) => {
+  const a = await newUser("tka");
+  const b = await newUser("tkb");
+  const c = await newUser("tkc");
+  const room = await createRoom(a.api, "Ruang centang", true, [b.id, c.id]);
+  await a.api.post(`/api/rooms/${room}/messages`, { data: { kind: "text", body: "sudah dibaca?" } });
+  await page.context().addCookies((await a.api.storageState()).cookies);
+  await page.goto("/");
+  await page.getByRole("button", { name: /Ruang centang/ }).first().click();
+
+  await expect(page.getByText("sudah dibaca?")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Terkirim, belum dibaca" })).toBeVisible();
+
+  // Without realtime the page polls: the ticks follow within a round or two.
+  await b.api.post(`/api/rooms/${room}/read`);
+  await expect(page.getByRole("img", { name: "Dibaca 1 dari 2" })).toBeVisible({ timeout: 15_000 });
+  await c.api.post(`/api/rooms/${room}/read`);
+  await expect(page.getByRole("img", { name: "Dibaca semua" })).toBeVisible({ timeout: 15_000 });
 });

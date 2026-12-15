@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { api } from "@/lib/api";
-import type { FileDTO, MessageDTO, NotifyLevel, Reaction, RealtimeEvent, RoomSummary, UserLite } from "@/lib/types";
+import type { FileDTO, MessageDTO, NotifyLevel, Reaction, ReadMarker, RealtimeEvent, RoomSummary, UserLite } from "@/lib/types";
 import type { PresenceState } from "@/components/ui/avatar";
 import { mentions, mentionsEveryone } from "@/lib/mentions";
 import { disablePush, enablePush, syncPush, type PushStatus } from "@/lib/push-client";
@@ -49,6 +49,12 @@ function mergeMessages(list: MessageDTO[] = [], incoming: MessageDTO[]) {
   return [...byId.values()].sort((a, b) => a.seq - b.seq);
 }
 
+/** Move one member's read marker forward (never back). */
+function bumpRead(list: ReadMarker[] | undefined, userId: string, at: string) {
+  if (!list?.some((r) => r.userId === userId && r.lastReadAt < at)) return list;
+  return list.map((r) => (r.userId === userId && r.lastReadAt < at ? { ...r, lastReadAt: at } : r));
+}
+
 function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; isAdmin: boolean }) {
   const toast = useToast();
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
@@ -56,6 +62,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Record<string, MessageDTO[]>>({});
   const [hasMore, setHasMore] = useState<Record<string, boolean>>({});
+  /** Per room: how far the other members have read (the ticks on my messages). */
+  const [reads, setReads] = useState<Record<string, ReadMarker[]>>({});
   const [filePanelOpen, setFilePanelOpen] = useState(true);
   const [tooLarge, setTooLarge] = useState<TooLargeState | null>(null);
   const [forward, setForward] = useState<{ file: FileDTO; fromRoomId: string; origin: DOMRect | null } | null>(null);
@@ -111,9 +119,23 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       .catch(() => toast("error", "Gagal memuat ruangan."));
   }, [reloadRooms, toast]);
 
+  /** Up to the last message this screen holds for the room (or up to now when none is loaded yet). */
   const markRead = useCallback((roomId: string) => {
     setRooms((rs) => rs.map((r) => (r.id === roomId ? { ...r, unread: 0 } : r)));
-    void api(`/api/rooms/${roomId}/read`, { method: "POST" }).catch(() => {});
+    const seq = messagesRef.current[roomId]?.at(-1)?.seq;
+    void api(`/api/rooms/${roomId}/read`, { method: "POST", json: seq ? { seq } : {} }).catch(() => {});
+  }, []);
+
+  const loadReads = useCallback(async (roomId: string) => {
+    const { reads: list } = await api<{ reads: ReadMarker[] }>(`/api/rooms/${roomId}/read`);
+    setReads((r) => ({ ...r, [roomId]: list }));
+  }, []);
+
+  const bumpReadOf = useCallback((roomId: string, userId: string, at: string) => {
+    setReads((r) => {
+      const next = bumpRead(r[roomId], userId, at);
+      return next === r[roomId] ? r : { ...r, [roomId]: next! };
+    });
   }, []);
 
   const loadMessages = useCallback(async (roomId: string) => {
@@ -137,8 +159,9 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         loadMessages(roomId).catch(() => toast("error", "Gagal memuat pesan."));
       }
       markRead(roomId);
+      void loadReads(roomId).catch(() => {});
     },
-    [loadMessages, markRead, toast],
+    [loadMessages, loadReads, markRead, toast],
   );
   useEffect(() => {
     selectRef.current = selectRoom;
@@ -216,11 +239,15 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         );
         return next.sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
       });
-      if (activeRef.current === msg.roomId && document.visibilityState === "visible" && msg.sender.id !== me.id) {
-        void api(`/api/rooms/${msg.roomId}/read`, { method: "POST" }).catch(() => {});
+      if (msg.sender.id !== me.id) {
+        // Whoever writes has read what came before (as in WhatsApp).
+        bumpReadOf(msg.roomId, msg.sender.id, msg.createdAt);
+        if (activeRef.current === msg.roomId && document.visibilityState === "visible") {
+          void api(`/api/rooms/${msg.roomId}/read`, { method: "POST", json: { seq: msg.seq } }).catch(() => {});
+        }
       }
     },
-    [me.id],
+    [me.id, bumpReadOf],
   );
 
   const removeMessage = useCallback((roomId: string, messageId: string) => {
@@ -275,6 +302,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         removeMessage(e.roomId, e.messageId);
       } else if (e.type === "message.reactions") {
         setReactions(e.roomId, e.messageId, e.reactions);
+      } else if (e.type === "room.read") {
+        if (e.userId !== me.id) bumpReadOf(e.roomId, e.userId, e.at);
       } else if (e.type === "user.status") {
         setStatusOverrides((m) => ({ ...m, [e.userId]: e.statusText }));
       } else if (e.type === "room.removed") {
@@ -283,9 +312,11 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         window.location.href = "/masuk";
       } else {
         void reloadRooms();
+        // Someone joined or left: who the ticks wait for changes.
+        if (e.type === "room.updated" && e.roomId === activeRef.current) void loadReads(e.roomId).catch(() => {});
       }
     },
-    [receive, notify, reloadRooms, replaceMessage, removeMessage, dropRoom, setReactions],
+    [loadReads, receive, notify, reloadRooms, replaceMessage, removeMessage, dropRoom, setReactions, bumpReadOf, me.id],
   );
 
   /**
@@ -294,6 +325,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
    */
   const resync = useCallback(() => {
     void reloadRooms();
+    if (activeRef.current) void loadReads(activeRef.current).catch(() => {});
     for (const [roomId, list] of Object.entries(messagesRef.current)) {
       const last = list.at(-1);
       if (!last) {
@@ -312,7 +344,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
         })
         .catch(() => {});
     }
-  }, [reloadRooms, loadMessages]);
+  }, [reloadRooms, loadMessages, loadReads]);
 
   const { state: connection, presence: presenceMap } = useRealtime({
     userId: me.id,
@@ -333,6 +365,8 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     try {
       const list = await reloadRooms();
       roomsRef.current = list;
+      // No realtime: the read ticks of the open room come with each round too.
+      if (activeRef.current && document.visibilityState === "visible") void loadReads(activeRef.current).catch(() => {});
       const before = lastSeen.current;
       lastSeen.current = new Map(list.map((r) => [r.id, r.lastMessageAt]));
       if (!before) return;
@@ -355,7 +389,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
     } finally {
       pollBusy.current = false;
     }
-  }, [reloadRooms, markRead, notify]);
+  }, [reloadRooms, markRead, notify, loadReads]);
   const pollRef = useRef(poll);
   useEffect(() => {
     pollRef.current = poll;
@@ -608,6 +642,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       activeRoom,
       messages,
       hasMore,
+      reads,
       uploads: uploads.items,
       filePanelOpen,
       pulseRoomId,
@@ -645,7 +680,7 @@ function ChatShell({ me, appName, isAdmin }: { me: UserLite; appName: string; is
       reloadRooms: async () => void (await reloadRooms()),
       launchFlights,
     }),
-    [me, roomsLoaded, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, toggleReaction, replyingTo, setNotify, presenceOf, statusOf, myStatus, setMyStatus, pushState, togglePush, loadOlder, reloadRooms, launchFlights, closeRoom],
+    [me, roomsLoaded, isAdmin, appName, rooms, activeRoomId, activeRoom, selectRoom, messages, hasMore, reads, uploads.items, uploads.start, uploads.dismiss, uploads.retry, filePanelOpen, pulseRoomId, sendText, sendSticker, editMessage, deleteMessage, leaveRoom, toggleReaction, replyingTo, setNotify, presenceOf, statusOf, myStatus, setMyStatus, pushState, togglePush, loadOlder, reloadRooms, launchFlights, closeRoom],
   );
 
   return (

@@ -14,6 +14,7 @@ import { getSticker } from "@/config/stickers";
 import { MessageSheet } from "./message-sheet";
 import { useLongPress } from "./use-long-press";
 import { messagePerms } from "./message-perms";
+import { ReadTicks, readState } from "./read-ticks";
 
 const TOKEN = /(https?:\/\/[^\s<>"]+|(?<![\p{L}\d_.@])@[a-z0-9][a-z0-9._-]*[a-z0-9_])/giu;
 
@@ -266,7 +267,7 @@ export const MessageItem = memo(function MessageItem({
 }) {
   const [editing, setEditing] = useState(false);
   const [held, setHeld] = useState(false);
-  const { me } = useChat();
+  const { me, reads } = useChat();
   // Touch: hold a bubble for its menu (reply, react, copy, forward, edit, delete).
   const longPress = useLongPress(() => !pending && !editing && setHeld(true));
   if (m.kind === "system") {
@@ -283,9 +284,10 @@ export const MessageItem = memo(function MessageItem({
   // Time sits inside the bubble's last line (WhatsApp style) unless a file card ends the bubble.
   const timeInline = showText && !m.file;
   const time = (
-    <span className={`tabular whitespace-nowrap text-[11px] ${mine ? "text-ink-2" : "text-ink-3"}`}>
+    <span className={`tabular inline-flex items-center gap-1 whitespace-nowrap text-[11px] ${mine ? "text-ink-2" : "text-ink-3"}`}>
       {m.editedAt && "diedit · "}
       {formatTime(m.createdAt)}
+      {mine && <ReadTicks state={readState(m, reads[m.roomId])} pending={pending} />}
     </span>
   );
   const tone = mine ? "bg-header" : "bg-paper";
@@ -339,7 +341,9 @@ export const MessageItem = memo(function MessageItem({
             showText && (
               <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.45] text-ink">
                 <RichText text={m.body} />
-                {timeInline && <span aria-hidden className={`inline-block ${m.editedAt ? "w-[92px]" : "w-[44px]"}`} />}
+                {timeInline && (
+                  <span aria-hidden className={`inline-block ${m.editedAt ? (mine ? "w-[112px]" : "w-[92px]") : mine ? "w-[64px]" : "w-[44px]"}`} />
+                )}
               </p>
             )
           )}

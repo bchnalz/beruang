@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import type { MessageDTO, NotifyLevel, RoomSummary, UserLite } from "@/lib/types";
+import type { MessageDTO, NotifyLevel, ReadMarker, RoomSummary, UserLite } from "@/lib/types";
 import type { PresenceState } from "@/components/ui/avatar";
 import type { PushStatus } from "@/lib/push-client";
 import type { UploadItem } from "./use-uploads";
@@ -24,6 +24,8 @@ export interface ChatCtx {
   activeRoom: RoomSummary | null;
   messages: Record<string, MessageDTO[]>;
   hasMore: Record<string, boolean>;
+  /** Per room: how far each other member has read. Missing until loaded. */
+  reads: Record<string, ReadMarker[]>;
   uploads: UploadItem[];
   filePanelOpen: boolean;
   pulseRoomId: string | null;
