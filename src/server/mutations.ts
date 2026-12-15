@@ -389,9 +389,25 @@ async function deleteBlobs(all: string[]) {
   }
 }
 
-export async function markRead(roomId: string, userId: string) {
-  await db
+/**
+ * Move a member's read marker forward. With `seq`, up to that message (what
+ * the screen actually showed), so a message that arrived a moment later is
+ * not marked read by accident; without it, up to now. The marker never moves
+ * back. The room hears about it, for the read ticks on the senders' screens.
+ */
+export async function markRead(roomId: string, userId: string, seq?: number) {
+  // In SQL, not via a JS Date: timestamps carry microseconds that a Date would cut off.
+  const at =
+    seq === undefined
+      ? sql`now()`
+      : sql`(select ${messages.createdAt} from ${messages} where ${messages.roomId} = ${roomId} and ${messages.seq} = ${seq})`;
+  const [row] = await db
     .update(roomMembers)
-    .set({ lastReadAt: sql`now()` })
-    .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
+    .set({ lastReadAt: at })
+    .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId), sql`${roomMembers.lastReadAt} < ${at}`))
+    .returning({ lastReadAt: roomMembers.lastReadAt });
+  if (!row) return null;
+  const iso = row.lastReadAt.toISOString();
+  await publishToRoom(roomId, { type: "room.read", roomId, userId, at: iso });
+  return iso;
 }

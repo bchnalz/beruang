@@ -33,6 +33,7 @@
   --header: #ddd0ea; /* lavender band over the chat */
   --sage-wash: #e3ebe9; /* file panel */
   --dust-ink: #8a4a62; /* sender-name tone from dust storm */
+  --tick-read: #2a6fae; /* read ticks: the blue people know from WhatsApp, deep enough for the lavender bubble */
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -60,6 +61,7 @@
   --color-header: var(--header);
   --color-sage-wash: var(--sage-wash);
   --color-dust-ink: var(--dust-ink);
+  --color-tick-read: var(--tick-read);
   --font-sans: var(--font-ui);
   --ease-out-expo: var(--ease-out);
 }

@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { files, messageReactions, messages, roomMembers, rooms, user } from "@/db/schema";
 import type {
   MessageDTO,
+  ReadMarker,
   Reaction,
   ReplyPreview,
   RoomFileDTO,
@@ -281,6 +282,22 @@ export async function listRoomMembers(roomId: string) {
     .innerJoin(user, eq(user.id, roomMembers.userId))
     .where(eq(roomMembers.roomId, roomId))
     .orderBy(user.name);
+}
+
+/** How far every other member of a room has read: the ticks on one's own messages. */
+export async function listReadMarkers(roomId: string, exceptUserId: string): Promise<ReadMarker[]> {
+  const rows = await db
+    .select({ userId: user.id, name: user.name, lastReadAt: roomMembers.lastReadAt, joinedAt: roomMembers.joinedAt })
+    .from(roomMembers)
+    .innerJoin(user, eq(user.id, roomMembers.userId))
+    .where(and(eq(roomMembers.roomId, roomId), ne(roomMembers.userId, exceptUserId)))
+    .orderBy(user.name);
+  return rows.map((r) => ({
+    userId: r.userId,
+    name: r.name,
+    lastReadAt: r.lastReadAt.toISOString(),
+    joinedAt: r.joinedAt.toISOString(),
+  }));
 }
 
 /** Public rooms the user has not joined yet. */

@@ -89,11 +89,22 @@ export interface SearchHit {
   roomName: string;
 }
 
+/** Where another member of a room has read up to (read receipts). */
+export interface ReadMarker {
+  userId: string;
+  name: string;
+  /** Every message created at or before this moment counts as read by them. */
+  lastReadAt: string;
+  /** Messages from before they joined do not wait for them. */
+  joinedAt: string;
+}
+
 export type RealtimeEvent =
   | { type: "message.created"; message: MessageDTO }
   | { type: "message.updated"; message: MessageDTO }
   | { type: "message.deleted"; roomId: string; messageId: string }
   | { type: "message.reactions"; roomId: string; messageId: string; reactions: Reaction[] }
+  | { type: "room.read"; roomId: string; userId: string; at: string }
   | { type: "user.status"; userId: string; statusText: string | null }
   | { type: "room.added"; roomId: string }
   | { type: "room.updated"; roomId: string }

@@ -11,6 +11,7 @@ import { getSticker } from "@/config/stickers";
 import { useChat } from "./context";
 import { downloadUrl } from "./file-card";
 import { messagePerms } from "./message-perms";
+import { ReadTicks, readLabel, readState } from "./read-ticks";
 
 /** The long-press menu of a message on a phone: the hover toolbar's actions, plus copy, forward and download. */
 export function MessageSheet({
@@ -24,7 +25,7 @@ export function MessageSheet({
   onClose: () => void;
   onEdit: () => void;
 }) {
-  const { me, isAdmin, activeRoom, deleteMessage, setReplyingTo, toggleReaction, openForward } = useChat();
+  const { me, reads, isAdmin, activeRoom, deleteMessage, setReplyingTo, toggleReaction, openForward } = useChat();
   const toast = useToast();
   const [now] = useState(() => Date.now());
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -56,6 +57,7 @@ export function MessageSheet({
           {mine ? "Anda" : m.sender.name} · {formatTime(m.createdAt)}
         </p>
         <p className="mt-0.5 line-clamp-2 text-[14px] text-ink-2">{preview}</p>
+        {mine && <ReadInfo state={readState(m, reads[m.roomId])} group={!activeRoom?.isDirect} />}
       </div>
 
       <div className="flex justify-between gap-1 px-3 py-2.5" role="group" aria-label="Beri reaksi">
@@ -118,6 +120,29 @@ export function MessageSheet({
           ))}
       </ul>
     </Sheet>
+  );
+}
+
+/** Who has read my message: in a group, by name. */
+function ReadInfo({ state, group }: { state: ReturnType<typeof readState>; group: boolean }) {
+  const names = (list: typeof state.readers) => list.map((r) => r.name).join(", ");
+  return (
+    <div className="mt-1.5 text-[13px] text-ink-2">
+      <p className="flex items-center gap-1.5">
+        <ReadTicks state={state} />
+        {readLabel(state)}
+      </p>
+      {group && state.readers.length > 0 && (
+        <p className="mt-0.5 line-clamp-2">
+          <span className="font-medium text-ink">Dibaca:</span> {names(state.readers)}
+        </p>
+      )}
+      {group && state.readers.length > 0 && state.unread.length > 0 && (
+        <p className="mt-0.5 line-clamp-2">
+          <span className="font-medium text-ink">Belum:</span> {names(state.unread)}
+        </p>
+      )}
+    </div>
   );
 }
 
