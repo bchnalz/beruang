@@ -45,10 +45,14 @@ test("my messages show ticks that turn blue once everyone has read them", async 
 
   await expect(page.getByText("sudah dibaca?")).toBeVisible();
   await expect(page.getByRole("img", { name: "Terkirim, belum dibaca" })).toBeVisible();
+  const status = page.getByTestId("read-status");
+  await expect(status).toHaveText("Terkirim");
 
   // Without realtime the page polls: the ticks follow within a round or two.
   await b.api.post(`/api/rooms/${room}/read`);
   await expect(page.getByRole("img", { name: "Dibaca 1 dari 2" })).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText(`Dibaca oleh ${b.username} · 1 belum`);
   await c.api.post(`/api/rooms/${room}/read`);
   await expect(page.getByRole("img", { name: "Dibaca semua" })).toBeVisible({ timeout: 15_000 });
+  await expect(status).toHaveText("Dibaca semua");
 });
