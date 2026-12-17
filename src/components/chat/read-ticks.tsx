@@ -52,3 +52,12 @@ export function ReadTicks({ state, pending }: { state: ReadState; pending?: bool
     </span>
   );
 }
+
+/** The small line under my latest message, as in Messenger. */
+export function statusLine({ level, readers, unread }: ReadState, direct: boolean) {
+  if (level === "sent") return "Terkirim";
+  if (direct) return "Dibaca";
+  if (level === "all") return readers.length > 1 ? "Dibaca semua" : `Dibaca oleh ${readers[0].name}`;
+  const names = readers.length <= 2 ? readers.map((r) => r.name).join(", ") : `${readers.length} orang`;
+  return `Dibaca oleh ${names} · ${unread.length} belum`;
+}

@@ -14,7 +14,7 @@ import { getSticker } from "@/config/stickers";
 import { MessageSheet } from "./message-sheet";
 import { useLongPress } from "./use-long-press";
 import { messagePerms } from "./message-perms";
-import { ReadTicks, readState } from "./read-ticks";
+import { ReadTicks, readState, statusLine } from "./read-ticks";
 
 const TOKEN = /(https?:\/\/[^\s<>"]+|(?<![\p{L}\d_.@])@[a-z0-9][a-z0-9._-]*[a-z0-9_])/giu;
 
@@ -259,15 +259,18 @@ export const MessageItem = memo(function MessageItem({
   grouped,
   animate,
   pending,
+  showStatus,
 }: {
   message: MessageDTO;
   grouped: boolean;
   animate: boolean;
   pending?: boolean;
+  /** My latest message: the "Terkirim" / "Dibaca" line under it. */
+  showStatus?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [held, setHeld] = useState(false);
-  const { me, reads } = useChat();
+  const { me, reads, activeRoom } = useChat();
   // Touch: hold a bubble for its menu (reply, react, copy, forward, edit, delete).
   const longPress = useLongPress(() => !pending && !editing && setHeld(true));
   if (m.kind === "system") {
@@ -283,11 +286,12 @@ export const MessageItem = memo(function MessageItem({
   const showText = !sticker && !editing && !!m.body;
   // Time sits inside the bubble's last line (WhatsApp style) unless a file card ends the bubble.
   const timeInline = showText && !m.file;
+  const read = readState(m, reads[m.roomId]);
   const time = (
     <span className={`tabular inline-flex items-center gap-1 whitespace-nowrap text-[11px] ${mine ? "text-ink-2" : "text-ink-3"}`}>
       {m.editedAt && "diedit · "}
       {formatTime(m.createdAt)}
-      {mine && <ReadTicks state={readState(m, reads[m.roomId])} pending={pending} />}
+      {mine && <ReadTicks state={read} pending={pending} />}
     </span>
   );
   const tone = mine ? "bg-header" : "bg-paper";
@@ -355,6 +359,14 @@ export const MessageItem = memo(function MessageItem({
           )}
         </div>
         <Reactions m={m} />
+        {mine && showStatus && !pending && (
+          <p
+            data-testid="read-status"
+            className={`mt-0.5 px-1 text-[11px] font-medium ${read.level === "all" ? "text-tick-read" : "text-ink-3"}`}
+          >
+            {statusLine(read, !!activeRoom?.isDirect)}
+          </p>
+        )}
       </div>
       {held && <MessageSheet m={m} mine={mine} onClose={() => setHeld(false)} onEdit={() => setEditing(true)} />}
     </motion.div>

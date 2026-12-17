@@ -321,6 +321,9 @@ export function RoomView({ room }: { room: RoomSummary }) {
 }
 
 function MessageList({ list, openedAt }: { list: MessageDTO[]; openedAt: number }) {
+  const { me } = useChat();
+  // Messenger style: the status line ("Terkirim", "Dibaca") sits under my latest message only.
+  const lastMine = list.findLast((m) => m.sender.id === me.id && m.kind !== "system")?.id;
   return (
     <>
       {list.map((m, i) => {
@@ -345,7 +348,12 @@ function MessageList({ list, openedAt }: { list: MessageDTO[]; openedAt: number 
                 </span>
               </div>
             )}
-            <MessageItem message={m} grouped={grouped} animate={new Date(m.createdAt).getTime() > openedAt} />
+            <MessageItem
+              message={m}
+              grouped={grouped}
+              animate={new Date(m.createdAt).getTime() > openedAt}
+              showStatus={m.id === lastMine}
+            />
           </Fragment>
         );
       })}
